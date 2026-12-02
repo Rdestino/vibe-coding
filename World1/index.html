@@ -1,1 +1,520 @@
 
+<!doctype html>
+<!--
+  v1.0 - Standalone Moonrise Observatory
+
+  Library: A-Frame 1.7.1
+  Official source: https://aframe.io/releases/1.7.1/aframe.min.js
+  Purpose: Renders the 3D scene and supplies the bundled Three.js
+  classes used to draw stars and detect clicks on the beacon.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' https://aframe.io/releases/1.7.1/aframe.min.js; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Moonrise Observatory</title>
+
+  <style>
+    :root {
+      color-scheme: dark;
+      --background: #10121c;
+      --panel: #191d2e;
+      --ink: #f5f3ff;
+      --muted: #bec7db;
+      --accent: #9af2dd;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--background);
+      color: var(--ink);
+      font: 1rem/1.6 system-ui, sans-serif;
+    }
+
+    main { width: min(100% - 2rem, 78rem); margin: auto; }
+    header { padding: clamp(1.4rem, 5vw, 3.5rem) 0 1.25rem; }
+    h1 { margin: 0; font: 400 clamp(2.4rem, 7vw, 5.25rem)/1.05 Georgia, serif; }
+    header p { margin: .6rem 0 0; color: var(--muted); }
+    h2 { margin-bottom: .4rem; font: 400 1.7rem Georgia, serif; }
+
+    .viewer {
+      border: 1px solid #464d66;
+      border-radius: 1rem;
+      overflow: hidden;
+      background: var(--panel);
+    }
+
+    #viewport {
+      position: relative;
+      height: clamp(20rem, 57vh, 43rem);
+      isolation: isolate;
+      background: radial-gradient(ellipse at bottom, #46395e, #15172f);
+      touch-action: none;
+    }
+
+    a-scene[embedded] {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    #viewport canvas { cursor: grab; touch-action: none; }
+    #viewport canvas.dragging { cursor: grabbing; }
+    #viewport canvas.over-beacon { cursor: pointer; }
+
+    #scene-message, #beacon-state {
+      position: absolute;
+      z-index: 1;
+      background: #10121c;
+      border-radius: .45rem;
+      padding: .45rem .7rem;
+      pointer-events: none;
+    }
+
+    #scene-message { inset: 35% 1rem auto; text-align: center; }
+    #beacon-state { right: .7rem; bottom: .7rem; border: 1px solid #77819e; }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: .75rem;
+      padding: .8rem;
+    }
+
+    .toolbar p { margin: 0; color: var(--muted); }
+    .actions, .direction-buttons { display: flex; flex-wrap: wrap; gap: .4rem; }
+
+    button {
+      min-height: 44px;
+      min-width: 44px;
+      padding: .38rem .7rem;
+      border: 1px solid #64708b;
+      border-radius: .4rem;
+      background: #252c42;
+      color: var(--ink);
+      font: 600 .92rem system-ui, sans-serif;
+      cursor: pointer;
+    }
+
+    #power { background: var(--accent); color: #102323; }
+    button:disabled { opacity: .65; cursor: default; }
+    :focus-visible { outline: 3px solid var(--accent); outline-offset: -4px; }
+    button:focus-visible { outline-offset: 2px; }
+    .direction-buttons button { touch-action: none; }
+    .direction-buttons button:active { background: #42506b; }
+    .description { padding: .4rem 0 2rem; }
+    .description p { max-width: 72ch; margin: .5rem 0; color: var(--muted); }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    [hidden] { display: none !important; }
+
+    @media (hover: hover) and (pointer: fine) {
+      .direction-buttons { display: none; }
+    }
+
+    @media (max-width: 38rem) {
+      main { width: calc(100% - 1rem); }
+      #viewport { height: clamp(19rem, 51vh, 32rem); }
+      .toolbar > p { flex-basis: 100%; }
+    }
+  </style>
+
+  <script src="https://aframe.io/releases/1.7.1/aframe.min.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Moonrise Observatory</h1>
+      <p>Explore the plateau and switch on the beacon.</p>
+    </header>
+
+    <section class="viewer" aria-label="Observatory explorer">
+      <div id="viewport" role="region" tabindex="0"
+           aria-label="Interactive 3D world"
+           aria-describedby="controls world-description">
+        <p id="scene-message">Loading the observatory…</p>
+        <noscript><p>Enable JavaScript to explore the 3D world.</p></noscript>
+        <span id="beacon-state" aria-hidden="true">Beacon · standby</span>
+
+        <a-scene id="scene" embedded aria-hidden="true"
+                 vr-mode-ui="enabled: false"
+                 device-orientation-permission-ui="enabled: false"
+                 keyboard-shortcuts="enterVR: false"
+                 loading-screen="enabled: false"
+                 renderer="antialias: true"
+                 fog="type: linear; color: #393651; near: 27; far: 70">
+          <!-- Lighting, the sky, the moon, and the ground. -->
+          <a-entity light="type: ambient; color: #e0d8ff; intensity: 1"></a-entity>
+          <a-entity position="-6 13 -9"
+                    light="type: directional; color: #d4e4ff; intensity: 2"></a-entity>
+          <a-sky radius="150" color="#181b36" material="fog: false"></a-sky>
+          <a-sphere position="-15 12 -40" radius="4.4"
+                    material="shader: flat; color: #f3e1bf; fog: false"></a-sphere>
+          <a-plane rotation="-90 0 0" width="120" height="120" color="#37304d"></a-plane>
+          <a-circle position="0 .015 -8" rotation="-90 0 0"
+                    radius="12" segments="64" color="#554d6c"></a-circle>
+          <a-ring position="0 .025 -8" rotation="-90 0 0"
+                  radius-inner="11.75" radius-outer="11.9"
+                  segments-theta="64" color="#9c89a9"></a-ring>
+          <a-box position="0 .04 1.8" width="2.7" height=".06" depth="12"
+                 color="#7e708a"></a-box>
+
+          <!-- The centerpiece is a teal crystal above a circular pedestal. -->
+          <a-entity position="0 0 -4.7">
+            <a-cylinder position="0 .18 0" radius="1.4" height=".36" color="#302d46"></a-cylinder>
+            <a-cylinder position="0 .49 0" radius=".96" height=".28" color="#6c7395"></a-cylinder>
+            <a-cylinder position="0 .78 0" radius=".47" height=".31" color="#404866"></a-cylinder>
+            <a-entity id="beacon" position="0 1.76 0" rotation="0 25 0">
+              <a-octahedron id="crystal" radius=".67" scale="1 1.4 1"
+                            material="color: #59efce; emissive: #139a82; emissiveIntensity: .6; flatShading: true">
+              </a-octahedron>
+              <a-torus id="halo" rotation="67 8 12" radius=".91" radius-tubular=".036"
+                       material="shader: flat; color: #a0ffe8"></a-torus>
+            </a-entity>
+            <a-entity id="beacon-light" position="0 1.4 .16"
+                      light="type: point; color: #48f9d4; intensity: 1.5; distance: 5">
+            </a-entity>
+          </a-entity>
+
+          <!-- The silver-blue observatory dome stands left of the beacon. -->
+          <a-entity position="-4.6 0 -11">
+            <a-cylinder position="0 .22 0" radius="2.7" height=".44" color="#393855"></a-cylinder>
+            <a-cylinder position="0 1.05 0" radius="2.3" height="1.3" color="#c0c6e3"></a-cylinder>
+            <a-sphere position="0 1.7 0" radius="2.3" theta-length="90"
+                      segments-width="32" color="#aab9eb"></a-sphere>
+            <a-box position="0 .96 2.23" width=".9" height="1.2" depth=".18"
+                   color="#263046"></a-box>
+            <a-box position="0 .13 2.65" width="1.2" height=".25" depth=".8"
+                   color="#777e9e"></a-box>
+          </a-entity>
+
+          <!-- A tilted satellite dish stands to the right. -->
+          <a-entity position="4.8 0 -10.4">
+            <a-cylinder position="0 .22 0" radius="1" height=".44" color="#393855"></a-cylinder>
+            <a-cylinder position="0 1.12 0" radius=".15" height="1.5" color="#9fa7c9"></a-cylinder>
+            <a-entity position="0 1.96 0" rotation="-44 0 18">
+              <a-sphere rotation="0 0 180" radius="1.4" theta-length="90" scale="1 .42 1"
+                        material="color: #b5bcdf; side: double"></a-sphere>
+              <a-torus rotation="90 0 0" radius="1.4" radius-tubular=".045"
+                       color="#d9dcf0"></a-torus>
+              <a-cylinder position="0 .37 0" height=".73" radius=".053"
+                          color="#f2c895"></a-cylinder>
+              <a-sphere position="0 .77 0" radius=".13"
+                        material="shader: flat; color: #ffd9a2"></a-sphere>
+            </a-entity>
+          </a-entity>
+
+          <!-- The rose-colored gateway and tall pink marker flank the path. -->
+          <a-entity position="5.6 0 -4.4" rotation="0 -12 0">
+            <a-box position="-.93 1 0" width=".52" height="2" depth=".64" color="#ad8b9a"></a-box>
+            <a-box position=".93 1 0" width=".52" height="2" depth=".64" color="#ad8b9a"></a-box>
+            <a-box position="0 2.14 0" width="2.44" height=".45" depth=".68" color="#c8a0a5"></a-box>
+          </a-entity>
+
+          <a-entity position="-5.4 0 -4.7">
+            <a-cylinder position="0 .25 0" radius=".49" height=".5" color="#4a4059"></a-cylinder>
+            <a-cylinder position="0 1 0" radius=".35" height="1.2"
+                        segments-radial="6" color="#966889"></a-cylinder>
+            <a-box position="0 1.12 .32" width=".12" height=".48" depth=".04"
+                   material="shader: flat; color: #f5b58e"></a-box>
+            <a-cone position="0 1.77 0" radius-bottom=".39" height=".34"
+                    segments-radial="6" color="#d09392"></a-cone>
+          </a-entity>
+
+          <a-entity id="walker" position="0 1.65 5.5"
+                    camera="fov: 63; near: .06; far: 175"></a-entity>
+        </a-scene>
+      </div>
+
+      <div class="toolbar">
+        <p id="controls">
+          Focus the scene to walk with WASD or the arrow keys. Drag or swipe
+          to look, or use I, J, K, L. Tab moves to the next control.
+        </p>
+        <div class="direction-buttons" role="group" aria-label="Walking controls">
+          <button type="button" data-key="KeyW" aria-label="Walk forward" disabled>↑</button>
+          <button type="button" data-key="KeyA" aria-label="Walk left" disabled>←</button>
+          <button type="button" data-key="KeyS" aria-label="Walk backward" disabled>↓</button>
+          <button type="button" data-key="KeyD" aria-label="Walk right" disabled>→</button>
+        </div>
+        <div class="actions">
+          <button id="power" type="button" aria-pressed="false" disabled>Power beacon</button>
+          <button id="reset" type="button" disabled>Reset view</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="description" aria-labelledby="description-title">
+      <h2 id="description-title">About the world</h2>
+      <p id="world-description">
+        A stone path leads onto a lavender plateau under a starry sky and a
+        cream-colored moon. A teal crystal stands on a pedestal straight ahead.
+        A silver-blue observatory dome and a pink marker stand to the left.
+        A tilted satellite dish and a rose-colored stone gateway stand to the right.
+      </p>
+      <p>
+        Click or tap the teal crystal, or choose <strong>Power beacon</strong>.
+        The crystal grows, turns gold, and lights its pedestal. Activate it
+        again to return it to standby.
+      </p>
+      <div id="announcement" class="sr-only" role="status"></div>
+    </section>
+  </main>
+
+  <script>
+    // v1.0 - Initialize the controls once A-Frame has created the scene.
+    (() => {
+      'use strict';
+
+      // Store references to the scene, the camera, and the HTML controls.
+      const find = id => document.getElementById(id);
+      const scene = find('scene');
+      const viewport = find('viewport');
+      const message = find('scene-message');
+      const power = find('power');
+      const reset = find('reset');
+      const beacon = find('beacon');
+      const crystal = find('crystal');
+      const halo = find('halo');
+      const light = find('beacon-light');
+      const directions = [...document.querySelectorAll('[data-key]')];
+      const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
+      // Keep the written description available if the library or WebGL cannot start.
+      if (!window.AFRAME) {
+        message.textContent = 'A-Frame could not load. The world is described below.';
+        return;
+      }
+
+      const loadTimer = setTimeout(() => {
+        message.textContent = 'The 3D scene could not start. The world is described below.';
+      }, 12000);
+
+      const THREE = AFRAME.THREE;
+      const camera = find('walker').object3D;
+      const ray = new THREE.Raycaster();
+      const pointer = new THREE.Vector2();
+      const keys = new Set();
+      const heldDirections = new Map();
+      const navigationKeys = new Set([
+        'KeyW', 'KeyA', 'KeyS', 'KeyD',
+        'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
+        'KeyI', 'KeyJ', 'KeyK', 'KeyL'
+      ]);
+
+      let powered = false;
+      let drag = null;
+      let yaw = 0;
+      let pitch = 0;
+      let lastFrame = null;
+
+      // Rotate the camera while limiting vertical tilt so the view cannot flip.
+      function aim(horizontal, vertical) {
+        yaw = horizontal;
+        pitch = Math.max(-1.35, Math.min(1.35, vertical));
+        camera.rotation.set(pitch, yaw, 0, 'YXZ');
+      }
+
+      // Generate a fixed field of stars without downloading a texture or model.
+      function drawStars() {
+        let seed = 4581;
+        const random = () => {
+          seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+          return seed / 4294967296;
+        };
+
+        const points = [];
+        for (let i = 0; i < 650; i++) {
+          const angle = random() * Math.PI * 2;
+          const height = .06 + random() * .93;
+          const radius = 115 * Math.sqrt(1 - height * height);
+          points.push(radius * Math.cos(angle), 115 * height, radius * Math.sin(angle));
+        }
+
+        const geometry = new THREE.BufferGeometry();
+        geometry.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
+        const material = new THREE.PointsMaterial({
+          color: '#ece0ff', size: .21, fog: false
+        });
+        scene.object3D.add(new THREE.Points(geometry, material));
+      }
+
+      // Update the sculpture and light, and announce the new state to screen readers.
+      function toggleBeacon() {
+        powered = !powered;
+        crystal.setAttribute('scale', powered ? '1.25 1.75 1.25' : '1 1.4 1');
+        crystal.setAttribute('material', 'color', powered ? '#ffbd51' : '#59efce');
+        crystal.setAttribute('material', 'emissive', powered ? '#ff8a21' : '#139a82');
+        halo.setAttribute('material', 'color', powered ? '#ffe1a5' : '#a0ffe8');
+        halo.setAttribute('rotation', powered ? '44 20 20' : '67 8 12');
+        light.setAttribute('light', 'color', powered ? '#ffb448' : '#48f9d4');
+        light.setAttribute('light', 'intensity', powered ? 7 : 1.5);
+        power.setAttribute('aria-pressed', String(powered));
+        find('beacon-state').textContent = powered ? 'Beacon · powered' : 'Beacon · standby';
+        find('announcement').textContent = powered
+          ? 'Beacon powered. The crystal grows and turns gold.'
+          : 'Beacon in standby. The crystal returns to teal.';
+      }
+
+      // Convert the pointer position to a 3D ray and check whether it hits the beacon.
+      function hitsBeacon(event) {
+        const bounds = scene.canvas.getBoundingClientRect();
+        pointer.set(
+          2 * (event.clientX - bounds.left) / bounds.width - 1,
+          1 - 2 * (event.clientY - bounds.top) / bounds.height
+        );
+        scene.object3D.updateMatrixWorld(true);
+        ray.setFromCamera(pointer, scene.camera);
+        const firstHit = ray.intersectObjects(scene.object3D.children, true)
+          .find(hit => hit.object.isMesh && hit.object.visible);
+        return Boolean(firstHit?.object.el?.closest('#beacon'));
+      }
+
+      // Advance movement on each frame so it is smooth and independent of keyboard repeat.
+      function animate(time) {
+        const elapsed = Math.min((time - (lastFrame ?? time)) / 1000, .05);
+        lastFrame = time;
+        const held = [...heldDirections.values()];
+        const pressed = (...codes) => codes.some(code => keys.has(code) || held.includes(code));
+
+        const forward = Number(pressed('KeyW', 'ArrowUp')) -
+                        Number(pressed('KeyS', 'ArrowDown'));
+        const strafe = Number(pressed('KeyD', 'ArrowRight')) -
+                       Number(pressed('KeyA', 'ArrowLeft'));
+        const turn = Number(pressed('KeyJ')) - Number(pressed('KeyL'));
+        const tilt = Number(pressed('KeyI')) - Number(pressed('KeyK'));
+
+        if (turn || tilt) aim(yaw + turn * elapsed * 1.6, pitch + tilt * elapsed * 1.3);
+
+        // Walk relative to the camera direction and keep the visitor on the plateau.
+        if (forward || strafe) {
+          const step = 4 * elapsed / Math.hypot(forward, strafe);
+          const x = camera.position.x + (Math.cos(yaw) * strafe - Math.sin(yaw) * forward) * step;
+          const z = camera.position.z + (-Math.sin(yaw) * strafe - Math.cos(yaw) * forward) * step;
+          if (Math.hypot(x, z + 8) <= 19) camera.position.set(x, 1.65, z);
+        }
+
+        // Keep the color and size change while honoring reduced-motion preferences.
+        if (powered && !reducedMotion.matches) beacon.object3D.rotation.y += elapsed * 1.65;
+        requestAnimationFrame(animate);
+      }
+
+      // Enable inputs once the scene is ready. Navigation keys work only inside the viewer.
+      function start() {
+        clearTimeout(loadTimer);
+        message.hidden = true;
+        drawStars();
+        aim(0, -.015);
+
+        const canvas = scene.canvas;
+        canvas.setAttribute('aria-hidden', 'true');
+        canvas.removeAttribute('tabindex');
+
+        viewport.addEventListener('keydown', event => {
+          if (!navigationKeys.has(event.code) || event.altKey || event.ctrlKey || event.metaKey) return;
+          event.preventDefault();
+          keys.add(event.code);
+        });
+        window.addEventListener('keyup', event => keys.delete(event.code));
+        viewport.addEventListener('blur', () => keys.clear());
+
+        // Capture drags across the viewport edge and distinguish them from a click or tap.
+        canvas.addEventListener('pointerdown', event => {
+          if (!event.isPrimary || event.button !== 0) return;
+          viewport.focus({preventScroll: true});
+          drag = {id: event.pointerId, x: event.clientX, y: event.clientY, yaw, pitch, moved: false};
+          canvas.setPointerCapture(event.pointerId);
+        });
+
+        canvas.addEventListener('pointermove', event => {
+          if (!drag) {
+            if (event.pointerType === 'mouse') {
+              canvas.classList.toggle('over-beacon', hitsBeacon(event));
+            }
+            return;
+          }
+
+          if (event.pointerId !== drag.id) return;
+          const dx = event.clientX - drag.x;
+          const dy = event.clientY - drag.y;
+          drag.moved ||= Math.hypot(dx, dy) > 5;
+          if (drag.moved) {
+            canvas.classList.add('dragging');
+            aim(drag.yaw + dx * .005, drag.pitch + dy * .005);
+          }
+        });
+
+        function releasePointer(event) {
+          if (!drag || event.pointerId !== drag.id) return;
+          const distance = Math.hypot(event.clientX - drag.x, event.clientY - drag.y);
+          if (event.type === 'pointerup' && !drag.moved && distance <= 5 && hitsBeacon(event)) {
+            toggleBeacon();
+          }
+          drag = null;
+          canvas.classList.remove('dragging');
+        }
+
+        for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+          canvas.addEventListener(type, releasePointer);
+        }
+
+        // Touch visitors can hold a direction. Keyboard or screen-reader activation takes a short step.
+        for (const button of directions) {
+          button.disabled = false;
+          button.addEventListener('pointerdown', event => {
+            if (event.button !== 0) return;
+            button.setPointerCapture(event.pointerId);
+            heldDirections.set(event.pointerId, button.dataset.key);
+          });
+          for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+            button.addEventListener(type, event => heldDirections.delete(event.pointerId));
+          }
+          button.addEventListener('click', event => {
+            if (event.detail !== 0) return;
+            const input = Symbol();
+            heldDirections.set(input, button.dataset.key);
+            setTimeout(() => heldDirections.delete(input), 160);
+          });
+        }
+
+        // Clear held inputs when the tab loses focus so walking cannot get stuck.
+        window.addEventListener('blur', () => {
+          keys.clear();
+          heldDirections.clear();
+          drag = null;
+          canvas.classList.remove('dragging');
+        });
+
+        // Bind the visible buttons so the beacon and reset are accessible without a pointer.
+        power.disabled = false;
+        reset.disabled = false;
+        power.addEventListener('click', toggleBeacon);
+        reset.addEventListener('click', () => {
+          camera.position.set(0, 1.65, 5.5);
+          aim(0, -.015);
+          find('announcement').textContent = 'View reset to the entrance path.';
+        });
+        requestAnimationFrame(animate);
+      }
+
+      if (scene.renderStarted) start();
+      else scene.addEventListener('renderstart', start, {once: true});
+    })();
+  </script>
+</body>
+</html>
