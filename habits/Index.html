@@ -1,0 +1,571 @@
+<!doctype html>
+<!--
+  Habit Tracker
+  v1.0 - Initial build with a seven-day grid, streaks, and JSON backups.
+  Libraries: none. This page has no external dependencies.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Habit Tracker</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #f5f3eb;
+      --card: #fffcf6;
+      --ink: #1c3028;
+      --muted: #4d6056;
+      --line: #c8d0c4;
+      --control: #798a7c;
+      --green: #245540;
+      --pale: #e9efe4;
+      --danger: #8d3428;
+      --focus: #9c421d;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font: 1rem/1.5 system-ui, sans-serif;
+    }
+    main { width: min(100% - 1.5rem, 52rem); margin: 0 auto; padding: clamp(2rem, 7vw, 4.5rem) 0 2rem; }
+    h1, h2, p { margin: 0; }
+    h1, h2 { font-family: Georgia, serif; font-weight: 500; line-height: 1.12; }
+    h1 { font-size: clamp(2.5rem, 7vw, 4.5rem); letter-spacing: -.055em; }
+    h2 { font-size: 1.65rem; letter-spacing: -.025em; }
+    header > p, .muted { color: var(--muted); }
+    header > p { margin-top: .6rem; }
+    form { margin: 1.5rem 0; }
+    label { display: block; font-weight: 650; margin-bottom: .35rem; }
+    .add, .actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+    input, button { font: inherit; }
+    input[type="text"] {
+      flex: 1 1 11rem;
+      min-width: 0;
+      max-width: 100%;
+      border: 1px solid var(--control);
+      border-radius: .55rem;
+      padding: .6rem .75rem;
+      color: var(--ink);
+      background: var(--card);
+    }
+    button {
+      min-height: 2.75rem;
+      padding: .55rem .8rem;
+      border: 1px solid var(--control);
+      border-radius: .55rem;
+      background: var(--card);
+      color: var(--ink);
+      cursor: pointer;
+      font-weight: 600;
+    }
+    button:hover { background: var(--pale); }
+    :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+    .primary, .day-button[aria-pressed="true"] { background: var(--green); color: white; border-color: var(--green); }
+    .primary:hover, .day-button[aria-pressed="true"]:hover { background: #173e2e; }
+    .danger { color: var(--danger); }
+    .section-heading { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: .35rem .75rem; margin-bottom: .75rem; }
+    #habits { list-style: none; padding: 0; margin: 0; display: grid; gap: .65rem; }
+    .habit {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.8fr);
+      align-items: center;
+      gap: .9rem;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: .9rem;
+      padding: .85rem;
+    }
+    .habit h3 { margin: 0; font-size: 1.06rem; line-height: 1.25; overflow-wrap: anywhere; }
+    .streak { margin-top: .23rem; color: var(--green); font-size: .88rem; }
+    .days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: clamp(3px, 1vw, 8px); }
+    .day { display: grid; gap: .2rem; text-align: center; }
+    .day time { display: block; font-size: .74rem; line-height: 1.2; color: var(--muted); }
+    .day time span { display: block; }
+    .day:last-child time { font-weight: 750; color: var(--ink); }
+    .day-button { width: 100%; padding: 0; font-size: 1.18rem; background: var(--pale); }
+    .day-button:hover { background: #d9e6d7; }
+    .day:last-child button { border-color: var(--green); }
+    footer { margin-top: 1.45rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+    footer p { margin-top: .65rem; font-size: .92rem; }
+    #storage-warning { color: var(--danger); margin-bottom: 1rem; }
+    #status:not(:empty) { margin-top: .65rem; color: var(--green); }
+    dialog {
+      width: min(100% - 1.5rem, 36rem);
+      max-height: calc(100% - 2rem);
+      overflow: auto;
+      border: 1px solid var(--line);
+      border-radius: 1rem;
+      padding: 1.2rem;
+      background: var(--card);
+      color: var(--ink);
+    }
+    dialog::backdrop { background: rgb(22 39 30 / 65%); }
+    dialog p, dialog .actions { margin-top: .75rem; }
+    #preview details { margin-top: .2rem; }
+    #preview summary { cursor: pointer; }
+    #preview li + li { margin-top: .5rem; }
+    #preview { margin: .75rem 0; padding-left: 1.35rem; overflow-wrap: anywhere; }
+    @media (max-width: 41rem) {
+      .habit { grid-template-columns: minmax(0, 1fr) auto; gap: .6rem; }
+      .days { grid-column: 1 / -1; grid-row: 2; }
+      .habit > .danger { grid-column: 2; grid-row: 1; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Habit Tracker</h1>
+      <p>Check off the habits you want to keep.</p>
+    </header>
+
+    <form id="add-form">
+      <label for="habit-name">New habit</label>
+      <div class="add">
+        <input id="habit-name" type="text" maxlength="80" required>
+        <button class="primary" type="submit">Add habit</button>
+      </div>
+    </form>
+
+    <p id="storage-warning" role="alert" hidden></p>
+
+    <section aria-labelledby="week-heading">
+      <div class="section-heading">
+        <h2 id="week-heading">Last seven days</h2>
+        <p id="week-range" class="muted"></p>
+      </div>
+      <p id="empty" class="muted" hidden>Add a habit to start tracking it.</p>
+      <ul id="habits" role="list"></ul>
+    </section>
+
+    <footer>
+      <div class="actions">
+        <button id="export">Export my data</button>
+        <button id="import">Import a file</button>
+        <button id="delete" class="danger">Delete everything</button>
+      </div>
+      <input id="file" type="file" accept=".json,application/json" hidden>
+      <p class="muted">Your data stays in this browser. Export a JSON backup to keep a copy.</p>
+      <div id="status" role="status"></div>
+    </footer>
+  </main>
+
+  <dialog id="import-dialog" aria-labelledby="import-heading" aria-describedby="import-summary import-explanation">
+    <h2 id="import-heading">Review import</h2>
+    <p id="import-summary"></p>
+    <ul id="preview" aria-label="Habits in the file"></ul>
+    <p id="import-explanation">Replacing your data will remove your current habits and checkmarks.</p>
+    <div class="actions">
+      <button id="cancel-import" autofocus>Cancel</button>
+      <button id="confirm-import" class="primary">Replace my data</button>
+    </div>
+  </dialog>
+
+  <dialog id="delete-dialog" aria-labelledby="delete-heading" aria-describedby="delete-description">
+    <h2 id="delete-heading">Delete everything?</h2>
+    <p id="delete-description"></p>
+    <div class="actions">
+      <button id="cancel-delete" autofocus>Cancel</button>
+      <button id="confirm-delete" class="danger">Continue</button>
+    </div>
+  </dialog>
+
+  <script>
+    // TEACHER-EDITABLE CONTENT — change these three names to customize a fresh tracker.
+    // Use ordinary text, with 1–80 characters in each name.
+    const STARTER_HABITS = ["Take a walk", "Read for 10 minutes", "Drink a glass of water"];
+
+    // v1.0 - Initial build. The version field lets imports reject incompatible backups.
+    const STORAGE_KEY = "seven-day-habit-tracker";
+    const DATA_VERSION = 1;
+    const MAX_NAME_LENGTH = 80;
+
+    // Keep references to the page controls and the dialogs we update during use.
+    const nameInput = document.getElementById("habit-name");
+    const habitList = document.getElementById("habits");
+    const storageWarning = document.getElementById("storage-warning");
+    const status = document.getElementById("status");
+    const fileInput = document.getElementById("file");
+    const importButton = document.getElementById("import");
+    const importDialog = document.getElementById("import-dialog");
+    const deleteDialog = document.getElementById("delete-dialog");
+    const deleteButton = document.getElementById("delete");
+    const confirmDelete = document.getElementById("confirm-delete");
+    const cancelDelete = document.getElementById("cancel-delete");
+
+    // Calendar dates use the user's local day. Once captured, date-only arithmetic
+    // uses UTC so crossing a daylight saving change never skips or repeats a day.
+    const longDate = new Intl.DateTimeFormat(undefined, {
+      weekday: "long", month: "long", day: "numeric", year: "numeric", timeZone: "UTC"
+    });
+    const shortDate = new Intl.DateTimeFormat(undefined, {
+      month: "short", day: "numeric", timeZone: "UTC"
+    });
+    const weekday = new Intl.DateTimeFormat(undefined, { weekday: "short", timeZone: "UTC" });
+    const dayOfMonth = new Intl.DateTimeFormat(undefined, { day: "numeric", timeZone: "UTC" });
+
+    function localToday() {
+      const now = new Date();
+      const month = String(now.getMonth() + 1).padStart(2, "0");
+      const day = String(now.getDate()).padStart(2, "0");
+      return `${String(now.getFullYear()).padStart(4, "0")}-${month}-${day}`;
+    }
+
+    function dateFromKey(key) {
+      return new Date(key + "T00:00:00Z");
+    }
+
+    function shiftDay(key, offset) {
+      const date = dateFromKey(key);
+      date.setUTCDate(date.getUTCDate() + offset);
+      return date.toISOString().slice(0, 10);
+    }
+
+    // Require the exact backup structure, valid names, and unique real dates.
+    // The round-trip check rejects impossible dates such as February 30.
+    function hasKeys(value, keys) {
+      return value !== null && typeof value === "object" && !Array.isArray(value) &&
+        Object.keys(value).length === keys.length &&
+        keys.every(key => Object.prototype.hasOwnProperty.call(value, key));
+    }
+
+    function validName(name) {
+      return typeof name === "string" && name === name.trim() &&
+        name.length > 0 && name.length <= MAX_NAME_LENGTH;
+    }
+
+    function validDate(key) {
+      if (typeof key !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(key) || key.startsWith("0000-")) {
+        return false;
+      }
+      const date = dateFromKey(key);
+      return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === key;
+    }
+
+    function parseData(json) {
+      const candidate = JSON.parse(json);
+      if (!hasKeys(candidate, ["version", "habits"]) ||
+          candidate.version !== DATA_VERSION || !Array.isArray(candidate.habits)) {
+        throw new Error("Invalid backup structure or version.");
+      }
+
+      for (const habit of candidate.habits) {
+        if (!hasKeys(habit, ["name", "completedDates"]) || !validName(habit.name) ||
+            !Array.isArray(habit.completedDates) || !habit.completedDates.every(validDate) ||
+            new Set(habit.completedDates).size !== habit.completedDates.length) {
+          throw new Error("Invalid habit name or completion dates.");
+        }
+      }
+      return candidate;
+    }
+
+    // Save on every change. If the browser blocks storage, the live tracker still
+    // works in memory and the user can export the current data before closing.
+    function reportStorage(message) {
+      storageWarning.textContent = message;
+      storageWarning.hidden = !message;
+    }
+
+    function save(data) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+        reportStorage("");
+      } catch {
+        reportStorage("This browser could not save your changes. Export your data before closing or refreshing.");
+      }
+    }
+
+    function load() {
+      const starterData = {
+        version: DATA_VERSION,
+        habits: STARTER_HABITS.map(name => ({ name, completedDates: [] }))
+      };
+      let saved;
+      try {
+        saved = localStorage.getItem(STORAGE_KEY);
+      } catch {
+        reportStorage("This browser could not read saved data. You can still track habits and export a backup.");
+        return starterData;
+      }
+
+      if (saved === null) {
+        save(starterData);
+        return starterData;
+      }
+
+      try {
+        return parseData(saved);
+      } catch {
+        reportStorage("Saved data could not be read. Starter habits are shown. The next change will replace the saved data.");
+        return starterData;
+      }
+    }
+
+    let data = load();
+    let shownDay = localToday();
+    let pendingImport = null;
+    let deleteStep = 1;
+
+    // Start the streak today if checked, or yesterday if today is still open.
+    // Count backwards through all saved dates, even beyond the visible week.
+    function streakLength(completedDates, today) {
+      const completed = new Set(completedDates);
+      let day = completed.has(today) ? today : shiftDay(today, -1);
+      let length = 0;
+      while (completed.has(day)) {
+        length += 1;
+        day = shiftDay(day, -1);
+      }
+      return length;
+    }
+
+    function updateStreak(label, habit) {
+      const count = streakLength(habit.completedDates, shownDay);
+      label.textContent = `${count} ${count === 1 ? "day" : "days"} in a row`;
+      return label.textContent;
+    }
+
+    function updateDayButton(button, checked) {
+      button.setAttribute("aria-pressed", String(checked));
+      button.firstElementChild.textContent = checked ? "✓" : "−";
+    }
+
+    // Build one habit row with seven native toggle buttons. The button name stays
+    // stable when toggled, while aria-pressed and the visible symbol report state.
+    // Habit names always enter the page as plain text, including imported names.
+    function makeHabitRow(habit, index, week) {
+      const row = document.createElement("li");
+      row.className = "habit";
+
+      const details = document.createElement("div");
+      const heading = document.createElement("h3");
+      heading.textContent = habit.name;
+      const streak = document.createElement("p");
+      streak.className = "streak";
+      updateStreak(streak, habit);
+      details.append(heading, streak);
+
+      const grid = document.createElement("div");
+      grid.className = "days";
+      grid.setAttribute("role", "group");
+      grid.setAttribute("aria-label", `Daily checkmarks for ${habit.name}`);
+      for (const key of week) {
+        const date = dateFromKey(key);
+        const cell = document.createElement("div");
+        cell.className = "day";
+        const dateLabel = document.createElement("time");
+        dateLabel.dateTime = key;
+        dateLabel.setAttribute("aria-hidden", "true");
+        const dayName = document.createElement("span");
+        dayName.textContent = key === shownDay ? "Today" : weekday.format(date);
+        const dayNumber = document.createElement("span");
+        dayNumber.textContent = dayOfMonth.format(date);
+        dateLabel.append(dayName, dayNumber);
+
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "day-button";
+        button.dataset.date = key;
+        button.setAttribute("aria-label", `${habit.name}, ${longDate.format(date)}`);
+        const symbol = document.createElement("span");
+        symbol.setAttribute("aria-hidden", "true");
+        button.append(symbol);
+        updateDayButton(button, habit.completedDates.includes(key));
+        button.addEventListener("click", () => {
+          const checked = !habit.completedDates.includes(key);
+          habit.completedDates = checked
+            ? [...habit.completedDates, key].sort()
+            : habit.completedDates.filter(day => day !== key);
+          save(data);
+          updateDayButton(button, checked);
+          status.textContent = `${habit.name}: ${updateStreak(streak, habit)}.`;
+        });
+        cell.append(dateLabel, button);
+        grid.append(cell);
+      }
+
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "danger";
+      remove.textContent = "Remove";
+      remove.setAttribute("aria-label", `Remove ${habit.name}`);
+      remove.addEventListener("click", () => {
+        data.habits.splice(index, 1);
+        save(data);
+        render();
+        const nextRow = habitList.children[Math.min(index, data.habits.length - 1)];
+        (nextRow?.querySelector(".danger") ?? nameInput).focus();
+        status.textContent = `Removed ${habit.name}.`;
+      });
+
+      // The DOM follows the same order as the controls on a narrow screen.
+      row.append(details, remove, grid);
+      return row;
+    }
+
+    // Rebuild the week only when habits or the calendar day change. At midnight,
+    // restore a focused button if it still exists, or move to the oldest date.
+    function render() {
+      const previousFocus = document.activeElement;
+      const focusedRow = previousFocus.closest(".habit");
+      const rowIndex = focusedRow ? Array.from(habitList.children).indexOf(focusedRow) : -1;
+      shownDay = localToday();
+      const week = Array.from({ length: 7 }, (_, index) => shiftDay(shownDay, index - 6));
+      const range = `${shortDate.format(dateFromKey(week[0]))} – ${shortDate.format(dateFromKey(shownDay))}`;
+      document.getElementById("week-range").textContent = range;
+      document.getElementById("empty").hidden = data.habits.length !== 0;
+      const rows = document.createDocumentFragment();
+      data.habits.forEach((habit, index) => rows.append(makeHabitRow(habit, index, week)));
+      habitList.replaceChildren(rows);
+
+      if (rowIndex >= 0 && habitList.children[rowIndex]) {
+        const buttons = Array.from(habitList.children[rowIndex].querySelectorAll("button"));
+        const replacement = previousFocus.dataset.date
+          ? buttons.find(button => button.dataset.date === previousFocus.dataset.date) ?? buttons[1]
+          : buttons[0];
+        replacement.focus();
+      }
+    }
+
+    // A form submits by keyboard or button. Keep focus in the name field for
+    // anyone who wants to enter several habits in a row.
+    document.getElementById("add-form").addEventListener("submit", event => {
+      event.preventDefault();
+      const name = nameInput.value.trim();
+      if (!validName(name)) {
+        status.textContent = "Enter a habit name with 1–80 characters.";
+        nameInput.focus();
+        return;
+      }
+      data.habits.push({ name, completedDates: [] });
+      save(data);
+      render();
+      nameInput.value = "";
+      nameInput.focus();
+      status.textContent = `Added ${name}.`;
+    });
+
+    // A Blob holds the indented JSON in the browser. The temporary download URL
+    // is released after the browser has had time to start saving the file.
+    document.getElementById("export").addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify(data, null, 2) + "\n"], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `habit-tracker-${localToday()}.json`;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      status.textContent = "JSON backup prepared.";
+    });
+
+    // Read the selected file locally. Only validated data goes into the preview.
+    // A separate confirmation applies the backup, including a valid empty one.
+    importButton.addEventListener("click", () => fileInput.click());
+    fileInput.addEventListener("change", async () => {
+      const file = fileInput.files[0];
+      fileInput.value = "";
+      if (!file) return;
+
+      importButton.disabled = true;
+      try {
+        pendingImport = parseData(await file.text());
+      } catch {
+        status.textContent = "Could not import this file. Choose a valid Habit Tracker JSON backup.";
+        return;
+      } finally {
+        importButton.disabled = false;
+        importButton.focus();
+      }
+
+      const habits = pendingImport.habits;
+      const total = habits.reduce((count, habit) => count + habit.completedDates.length, 0);
+      const habitCount = `${habits.length} ${habits.length === 1 ? "habit" : "habits"}`;
+      const checkCount = `${total} ${total === 1 ? "checkmark" : "checkmarks"}`;
+      document.getElementById("import-summary").textContent = `This backup contains ${habitCount} and ${checkCount}.`;
+      const preview = document.getElementById("preview");
+      const previewItems = document.createDocumentFragment();
+      for (const habit of habits) {
+        const item = document.createElement("li");
+        const count = habit.completedDates.length;
+        item.textContent = `${habit.name} — ${count} ${count === 1 ? "checkmark" : "checkmarks"}`;
+        if (count > 0) {
+          const details = document.createElement("details");
+          const summary = document.createElement("summary");
+          summary.textContent = "View checked dates";
+          const dates = document.createElement("p");
+          dates.textContent = [...habit.completedDates].sort().join(", ");
+          details.append(summary, dates);
+          item.append(details);
+        }
+        previewItems.append(item);
+      }
+      preview.replaceChildren(previewItems);
+      preview.hidden = habits.length === 0;
+      importDialog.showModal();
+    });
+
+    document.getElementById("cancel-import").addEventListener("click", () => importDialog.close());
+    importDialog.addEventListener("close", () => { pendingImport = null; });
+    document.getElementById("confirm-import").addEventListener("click", () => {
+      data = pendingImport;
+      save(data);
+      render();
+      importDialog.close();
+      status.textContent = "Imported your habits and checkmarks.";
+    });
+
+    // Delete needs two affirmative actions. Cancel and Escape are available at
+    // either step. Save an empty tracker so starter habits stay gone on reload.
+    deleteButton.addEventListener("click", () => {
+      deleteStep = 1;
+      document.getElementById("delete-heading").textContent = "Delete everything?";
+      document.getElementById("delete-description").textContent = "This removes all your habits and checkmarks from this tracker.";
+      confirmDelete.textContent = "Continue";
+      deleteDialog.showModal();
+    });
+
+    cancelDelete.addEventListener("click", () => deleteDialog.close());
+    confirmDelete.addEventListener("click", () => {
+      if (deleteStep === 1) {
+        deleteStep = 2;
+        document.getElementById("delete-heading").textContent = "Permanently delete all data?";
+        document.getElementById("delete-description").textContent = "Confirm again to permanently delete your habits and checkmarks.";
+        confirmDelete.textContent = "Yes, delete everything";
+        cancelDelete.focus();
+        return;
+      }
+      data = { version: DATA_VERSION, habits: [] };
+      save(data);
+      render();
+      deleteDialog.close();
+      status.textContent = "All habits and checkmarks deleted.";
+    });
+
+    // Refresh the visible week shortly after local midnight and when returning
+    // to the tab. The focus check also catches a changed clock or time zone.
+    function refreshDay() {
+      if (shownDay !== localToday()) render();
+    }
+
+    function scheduleMidnight() {
+      const now = new Date();
+      const midnight = new Date(now);
+      midnight.setHours(24, 0, 0, 0);
+      setTimeout(() => {
+        refreshDay();
+        scheduleMidnight();
+      }, midnight - now + 50);
+    }
+
+    document.addEventListener("visibilitychange", refreshDay);
+    window.addEventListener("focus", refreshDay);
+    render();
+    scheduleMidnight();
+  </script>
+</body>
+</html>
