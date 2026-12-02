@@ -1,1 +1,533 @@
+<!doctype html>
+<!-- Meme Maker v1.0 — initial build. External libraries: none. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob:; base-uri 'none'; form-action 'none'">
+  <title>Meme Maker</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: system-ui, sans-serif;
+      background: #10101a;
+      color: #f9f7ff;
+      --muted: #c5c0d7;
+      --accent: #ffe272;
+      --border: #514a66;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main {
+      width: min(1120px, 100% - 2rem);
+      margin: 0 auto;
+      padding: clamp(2rem, 6vw, 4.5rem) 0;
+    }
+    header { margin-bottom: 2rem; }
+    h1 {
+      font-size: clamp(2.65rem, 8vw, 5.2rem);
+      line-height: .98;
+      letter-spacing: -.065em;
+      margin: 0 0 .65rem;
+    }
+    header p, .hint, #status { color: var(--muted); }
+    header p, .hint, #status, figcaption { margin: 0; }
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+      gap: 1rem;
+      align-items: start;
+    }
+    figure, .controls {
+      margin: 0;
+      border: 1px solid var(--border);
+      border-radius: 1.15rem;
+      background: #1c1a29;
+      min-width: 0;
+    }
+    figure { overflow: hidden; }
+    .stage { padding: .75rem; background: #171521; }
+    canvas {
+      display: block;
+      max-width: 100%;
+      max-height: 65vh;
+      width: auto;
+      height: auto;
+      margin: auto;
+      border-radius: .55rem;
+      object-fit: contain;
+    }
+    figcaption {
+      padding: .8rem 1rem;
+      color: var(--muted);
+      font-size: .875rem;
+      overflow-wrap: anywhere;
+    }
+    body.dragging figure { outline: 3px solid var(--accent); outline-offset: 3px; }
+    .controls { padding: clamp(1rem, 2.5vw, 1.55rem); display: grid; gap: 1.15rem; }
+    .field { display: grid; gap: .45rem; min-width: 0; }
+    label { font-weight: 650; }
+    textarea, button { font: inherit; }
+    textarea {
+      width: 100%;
+      min-height: 3.05rem;
+      padding: .7rem .75rem;
+      resize: vertical;
+      color: inherit;
+      background: #11101c;
+      border: 1px solid #766e8c;
+      border-radius: .55rem;
+    }
+    .size-label { display: flex; justify-content: space-between; gap: .5rem; }
+    input[type="range"] {
+      width: 100%;
+      min-height: 2.75rem;
+      margin: 0;
+      accent-color: var(--accent);
+    }
+    button, .photo-picker {
+      display: grid;
+      place-items: center;
+      width: 100%;
+      min-height: 2.85rem;
+      padding: .65rem;
+      border-radius: .6rem;
+      font-weight: 750;
+      cursor: pointer;
+    }
+    button { color: #221b06; background: var(--accent); border: 1px solid var(--accent); }
+    button:disabled { opacity: .65; cursor: progress; }
+    .photo-picker { position: relative; background: #302943; border: 1px solid #766e8c; }
+    .photo-picker input {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0;
+      cursor: pointer;
+    }
+    :focus-visible, .photo-picker:focus-within {
+      outline: 3px solid var(--accent);
+      outline-offset: 4px;
+    }
+    .hint, #status { font-size: .875rem; overflow-wrap: anywhere; }
+    #status[data-error="true"] { color: #ffb4c6; }
+    #status:empty { margin-top: -1.15rem; }
+    @media (max-width: 700px) {
+      .workspace { display: flex; flex-direction: column; }
+      figure, .controls { width: 100%; }
+      canvas { max-height: 43vh; }
+    }
+    @media (forced-colors: active) {
+      :focus-visible, .photo-picker:focus-within, body.dragging figure {
+        outline-color: Highlight;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Meme Maker</h1>
+      <p>Your photo stays on this device.</p>
+    </header>
 
+    <div class="workspace">
+      <figure>
+        <div class="stage">
+          <canvas id="preview" width="960" height="680" role="img" aria-label="Meme preview">
+            Your browser needs canvas support to display the meme.
+          </canvas>
+        </div>
+        <figcaption id="source">Sample picture · An orange cat with wide eyes</figcaption>
+      </figure>
+
+      <section class="controls" aria-label="Meme controls">
+        <div class="field">
+          <label class="photo-picker">
+            <span>Choose a photo</span>
+            <input id="photo" type="file" accept="image/*" aria-describedby="photo-hint">
+          </label>
+          <p id="photo-hint" class="hint">Or drag a photo anywhere onto the page.</p>
+        </div>
+
+        <div class="field">
+          <label for="top-caption">Top text</label>
+          <textarea id="top-caption" rows="2">WHEN SOMEONE SAYS</textarea>
+        </div>
+
+        <div class="field">
+          <label for="bottom-caption">Bottom text</label>
+          <textarea id="bottom-caption" rows="2">WHO WANTS SNACKS?</textarea>
+        </div>
+
+        <div class="field">
+          <div class="size-label">
+            <label for="size">Text size</label>
+            <output id="size-value" for="size" aria-hidden="true">12%</output>
+          </div>
+          <input id="size" type="range" min="4" max="24" value="12"
+                 aria-valuetext="12 percent of the shorter edge"
+                 aria-describedby="size-hint">
+          <p id="size-hint" class="hint">Long captions shrink to fit.</p>
+        </div>
+
+        <button id="download" type="button">Download PNG</button>
+        <p id="status" role="status" aria-atomic="true"></p>
+      </section>
+    </div>
+
+    <noscript><p>Enable JavaScript to use the meme maker.</p></noscript>
+  </main>
+
+  <script>
+    // v1.0 — initial build.
+    // Keep all editing in one canvas, so the downloaded PNG matches the preview.
+    const canvas = document.querySelector('#preview');
+    const context = canvas.getContext('2d');
+    const photoInput = document.querySelector('#photo');
+    const topCaption = document.querySelector('#top-caption');
+    const bottomCaption = document.querySelector('#bottom-caption');
+    const size = document.querySelector('#size');
+    const sizeValue = document.querySelector('#size-value');
+    const sourceLabel = document.querySelector('#source');
+    const download = document.querySelector('#download');
+    const status = document.querySelector('#status');
+    const graphemes = typeof Intl.Segmenter === 'function'
+      ? new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+      : null;
+    let photo = null;
+    let photoName = '';
+    let latestPhotoRequest = 0;
+
+    // Paint the sample directly in a second canvas. Drawing it once keeps typing responsive.
+    function makeSample() {
+      const sample = document.createElement('canvas');
+      sample.width = 960;
+      sample.height = 680;
+      const art = sample.getContext('2d');
+
+      // Build the purple background and the retro sunburst behind the cat.
+      const background = art.createLinearGradient(0, 0, 960, 680);
+      background.addColorStop(0, '#432071');
+      background.addColorStop(1, '#221740');
+      art.fillStyle = background;
+      art.fillRect(0, 0, 960, 680);
+
+      for (let index = 0; index < 16; index++) {
+        const angle = (index / 16) * 2 * Math.PI;
+        art.beginPath();
+        art.moveTo(480, 362);
+        art.lineTo(480 + 850 * Math.cos(angle), 362 + 850 * Math.sin(angle));
+        art.lineTo(480 + 850 * Math.cos(angle + 0.14), 362 + 850 * Math.sin(angle + 0.14));
+        art.closePath();
+        art.fillStyle = '#c3a0ff20';
+        art.fill();
+      }
+
+      oval(480, 358, 267, 267, '#bc8bf8');
+      oval(480, 358, 246, 246, '#a575e8');
+
+      for (const [x, y, radius] of [[213, 195, 17], [751, 235, 24], [172, 448, 11], [784, 429, 13]]) {
+        polygon([
+          [x, y - radius], [x + 4, y - 4], [x + radius, y], [x + 4, y + 4],
+          [x, y + radius], [x - 4, y + 4], [x - radius, y], [x - 4, y - 4]
+        ], '#ffeb92');
+      }
+
+      // Layer the ears, head, eyes and muzzle from back to front.
+      const outline = '#2c1730';
+      polygon([[270, 373], [288, 175], [441, 283]], '#ffa849', outline);
+      polygon([[519, 283], [672, 175], [690, 373]], '#ffa849', outline);
+      polygon([[303, 313], [308, 211], [392, 275]], '#ef777b');
+      polygon([[568, 275], [652, 211], [657, 313]], '#ef777b');
+      oval(480, 566, 170, 112, '#eb852f', outline);
+      oval(480, 386, 221, 153, '#ffab48', outline);
+
+      for (const x of [435, 480, 525]) {
+        polygon([[x - 13, 248], [x + 13, 248], [x, 280]], '#c66a30');
+      }
+
+      for (const x of [394, 566]) {
+        oval(x, 371, 59, 65, '#fff8eb', outline);
+        oval(x + 7, 378, 25, 35, outline);
+        oval(x + 14, 365, 9, 11, '#ffffff');
+      }
+
+      oval(447, 437, 43, 28, '#ffd495');
+      oval(513, 437, 43, 28, '#ffd495');
+      polygon([[463, 416], [497, 416], [480, 435]], '#713248');
+      oval(480, 466, 16, 21, outline);
+      return sample;
+
+      // Fill a curved shape and add a thick outline when requested.
+      function oval(x, y, rx, ry, fill, stroke) {
+        art.beginPath();
+        art.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+        paint(fill, stroke);
+      }
+
+      // Connect a list of points into a closed shape for the ears, stripes and stars.
+      function polygon(points, fill, stroke) {
+        art.beginPath();
+        art.moveTo(...points[0]);
+        for (const point of points.slice(1)) art.lineTo(...point);
+        art.closePath();
+        paint(fill, stroke);
+      }
+
+      // Use the same line width and rounded corners throughout the illustration.
+      function paint(fill, stroke) {
+        art.fillStyle = fill;
+        art.fill();
+        if (stroke) {
+          art.strokeStyle = stroke;
+          art.lineWidth = 8;
+          art.lineJoin = 'round';
+          art.stroke();
+        }
+      }
+    }
+
+    const sample = makeSample();
+
+    // Wrap at spaces and honor manual line breaks. For a word wider than the
+    // whole image, split between visible characters so it cannot spill offscreen.
+    function wrap(text, width) {
+      const lines = [];
+      for (const paragraph of text.split('\n')) {
+        let line = '';
+
+        for (const word of paragraph.trim().split(/\s+/u).filter(Boolean)) {
+          const next = line ? line + ' ' + word : word;
+
+          if (context.measureText(next).width <= width) {
+            line = next;
+            continue;
+          }
+
+          if (line) lines.push(line);
+          line = '';
+
+          if (context.measureText(word).width <= width) {
+            line = word;
+            continue;
+          }
+
+          const letters = graphemes
+            ? Array.from(graphemes.segment(word), item => item.segment)
+            : Array.from(word);
+
+          for (const letter of letters) {
+            if (line && context.measureText(line + letter).width > width) {
+              lines.push(line);
+              line = '';
+            }
+            line += letter;
+          }
+        }
+
+        lines.push(line);
+      }
+
+      return lines;
+    }
+
+    // Find the largest font allowed by the slider that fits the caption's region.
+    // The top and bottom each get their own space so the captions cannot collide.
+    function drawCaption(text, bottom, preferredSize, margin) {
+      if (!text) return;
+
+      const width = Math.max(0.25, canvas.width - 2 * margin);
+      const height = Math.max(0.25, (canvas.height - 3 * margin) / 2);
+      let low = 0;
+      let high = preferredSize;
+      let fit;
+
+      for (let attempt = 0; attempt < 15; attempt++) {
+        const fontSize = attempt === 0 ? high : (low + high) / 2;
+        context.font = '900 ' + fontSize + 'px Impact, "Arial Black", system-ui, sans-serif';
+        const outline = fontSize * 0.105;
+        const availableWidth = Math.max(0.01, width - outline);
+        const lines = wrap(text, availableWidth);
+        const lineHeight = fontSize * 1.25;
+
+        if (lines.length * lineHeight + outline <= height &&
+            lines.every(line => context.measureText(line).width <= availableWidth)) {
+          fit = { lines, lineHeight, outline, font: context.font, availableWidth };
+          low = fontSize;
+          if (attempt === 0) break;
+        } else {
+          high = fontSize;
+        }
+      }
+
+      if (!fit) return;
+
+      context.font = fit.font;
+      context.textAlign = 'center';
+      context.textBaseline = 'middle';
+      context.lineJoin = 'round';
+      context.lineWidth = fit.outline;
+      context.strokeStyle = '#000';
+      context.fillStyle = '#fff';
+
+      const blockHeight = fit.lines.length * fit.lineHeight;
+      const start = bottom
+        ? canvas.height - margin - blockHeight - fit.outline / 2
+        : margin + fit.outline / 2;
+
+      fit.lines.forEach((line, index) => {
+        const y = start + (index + 0.5) * fit.lineHeight;
+        context.strokeText(line, canvas.width / 2, y, fit.availableWidth);
+        context.fillText(line, canvas.width / 2, y, fit.availableWidth);
+      });
+    }
+
+    // Redraw the whole meme after an edit, then expose its text to screen readers.
+    function render() {
+      const base = photo || sample;
+      context.clearRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(base, 0, 0, canvas.width, canvas.height);
+
+      const shortEdge = Math.min(canvas.width, canvas.height);
+      const preferredSize = shortEdge * Number(size.value) / 100;
+      const margin = shortEdge * 0.04;
+      const top = topCaption.value.trim().toLocaleUpperCase();
+      const bottom = bottomCaption.value.trim().toLocaleUpperCase();
+
+      drawCaption(top, false, preferredSize, margin);
+      drawCaption(bottom, true, preferredSize, margin);
+
+      sizeValue.textContent = size.value + '%';
+      size.setAttribute('aria-valuetext', size.value + ' percent of the shorter edge');
+
+      canvas.setAttribute('aria-label', [
+        photoName ? 'Meme preview for ' + photoName : 'Meme preview of a wide-eyed orange cat',
+        top && 'Top text: ' + top,
+        bottom && 'Bottom text: ' + bottom
+      ].filter(Boolean).join('. '));
+    }
+
+    // Announce file and download results without moving the keyboard focus.
+    function announce(message, error = false) {
+      status.dataset.error = String(error);
+      status.textContent = message;
+    }
+
+    // Open the chosen file with a temporary local URL. Only the newest choice
+    // can replace the photo, even if two images finish decoding out of order.
+    async function loadPhoto(file) {
+      if (!file) return;
+
+      const request = ++latestPhotoRequest;
+      const url = URL.createObjectURL(file);
+
+      try {
+        const image = new Image();
+        image.src = url;
+        await image.decode();
+
+        if (request !== latestPhotoRequest) return;
+        if (!image.naturalWidth || !image.naturalHeight) throw new Error('Empty image');
+
+        // Keep normal photos at their original resolution. Bound very large
+        // exports so the canvas also fits the limits of typical phone browsers.
+        const scale = Math.min(1, 4096 / Math.max(image.naturalWidth, image.naturalHeight));
+        canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+        canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+        photo = image;
+        photoName = file.name;
+        sourceLabel.textContent = photoName;
+        render();
+        announce('Photo loaded. ' + canvas.width + ' by ' + canvas.height + ' pixels.');
+      } catch {
+        if (request === latestPhotoRequest) {
+          announce('This photo could not be opened. Try a JPG, PNG, or WebP.', true);
+        }
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    }
+
+    // Both the native file picker and a local file dropped on the page use the
+    // same loader. Reset the picker so the same file can be selected again.
+    photoInput.addEventListener('change', () => {
+      loadPhoto(photoInput.files[0]);
+      photoInput.value = '';
+    });
+
+    // Count nested drag entries so the highlight stays steady over child elements.
+    // Cancel page-level drop navigation, including drops of copied web images.
+    let dragDepth = 0;
+
+    window.addEventListener('dragenter', event => {
+      if (!event.dataTransfer.types.includes('Files')) return;
+      event.preventDefault();
+      dragDepth++;
+      document.body.classList.add('dragging');
+    });
+
+    window.addEventListener('dragover', event => {
+      if (!event.dataTransfer.types.includes('Files')) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = 'copy';
+    });
+
+    window.addEventListener('dragleave', () => {
+      dragDepth = Math.max(0, dragDepth - 1);
+      if (!dragDepth) document.body.classList.remove('dragging');
+    });
+
+    window.addEventListener('drop', event => {
+      if (!event.dataTransfer.files.length && event.target.closest('textarea')) return;
+      event.preventDefault();
+      dragDepth = 0;
+      document.body.classList.remove('dragging');
+      const files = Array.from(event.dataTransfer.files);
+      loadPhoto(files.find(file => file.type.startsWith('image/')) || files[0]);
+    });
+
+    // Queue at most one redraw per screen refresh during typing or slider movement.
+    let pendingFrame = 0;
+
+    for (const control of [topCaption, bottomCaption, size]) {
+      control.addEventListener('input', () => {
+        if (pendingFrame) return;
+        pendingFrame = requestAnimationFrame(() => {
+          pendingFrame = 0;
+          render();
+        });
+      });
+    }
+
+    // Encode the current canvas as a PNG, ask the browser to download it, and
+    // release the temporary URL once the browser has had time to start saving.
+    download.addEventListener('click', () => {
+      render();
+
+      canvas.toBlob(blob => {
+        if (!blob) {
+          announce('The PNG could not be created. Try a smaller photo.', true);
+          return;
+        }
+
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'meme.png';
+        document.body.append(link);
+        link.click();
+        link.remove();
+
+        setTimeout(() => URL.revokeObjectURL(url), 30000);
+        announce('PNG download started.');
+      }, 'image/png');
+    });
+
+    // Show the sample and its captions as soon as the page opens.
+    render();
+  </script>
+</body>
+</html>
