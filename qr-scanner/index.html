@@ -1,0 +1,456 @@
+Open the file in your browser and choose Start camera or Scan a picture instead. The scanner outlines the QR code, turns off the camera after a successful scan, and displays the exact contents as plain text.
+
+For web links, it shows the hostname in large type and warns about HTTP and known link shorteners such as bit.ly. The link opens only when you select Open website in a new tab.
+
+The page needs internet access to load jsQR 1.4.0. Camera frames, screenshots, and scan results stay on your device. I tested screenshot scanning, link warnings, and camera shutoff in Chromium using a simulated camera feed.
+qr-code-scanner.htmlHTML
+
+Pin the jsQR address to an exact version number and list the library in a comment at the top of the file. Keep everything else exactly the same. Please provide the copy and paste HTML inforamtion.
+Worked for 4s
+jsQR is pinned to 1.4.0 in both the script URL and the content security policy. The comment at the top lists the library, version, source, and purpose.
+
+Copy the full block into a plain-text file, save it as qr-code-scanner.html, and open it in your browser.
+<!doctype html>
+<!--
+  v1.0 - Initial build.
+  Library: jsQR 1.4.0, from jsDelivr.
+  https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js
+  jsQR locates QR codes in image pixels and decodes their contents.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js; style-src 'unsafe-inline'; img-src blob:; media-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>QR Code Scanner</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font: 100%/1.55 system-ui, sans-serif;
+      background: #101723;
+      color: #f0f5fc;
+      --muted: #bac8d9;
+      --line: #405066;
+      --accent: #8ff1d4;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; }
+    main { width: min(72rem, 100%); margin: auto; padding: clamp(1rem, 5vw, 4rem); }
+    header { margin-bottom: 1.65rem; }
+    h1, h2, h3, p { margin: 0; }
+    h1 { font-size: clamp(2.2rem, 6vw, 4rem); line-height: 1.12; letter-spacing: -.055em; }
+    header p { color: var(--muted); margin-top: .6rem; }
+    .layout { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
+    .panel { background: #192334; border: 1px solid var(--line); border-radius: 1.1rem; padding: clamp(.9rem, 2.5vw, 1.4rem); min-width: 0; }
+    h2 { font-size: 1.25rem; margin-bottom: .85rem; }
+    .viewfinder {
+      position: relative;
+      display: grid;
+      place-items: center;
+      aspect-ratio: 4 / 3;
+      background: #0b111b;
+      border: 1px solid var(--line);
+      border-radius: .75rem;
+      overflow: hidden;
+    }
+    .viewfinder > * { grid-area: 1 / 1; }
+    video, canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; }
+    .guide { z-index: 1; width: 38%; max-width: 11rem; aspect-ratio: 1; position: relative; pointer-events: none; }
+    .guide i { position: absolute; width: 24%; height: 24%; border: 0 solid var(--accent); }
+    .guide i:nth-child(1) { inset: 0 auto auto 0; border-width: 3px 0 0 3px; border-radius: .45rem 0 0 0; }
+    .guide i:nth-child(2) { inset: 0 0 auto auto; border-width: 3px 3px 0 0; border-radius: 0 .45rem 0 0; }
+    .guide i:nth-child(3) { inset: auto auto 0 0; border-width: 0 0 3px 3px; border-radius: 0 0 0 .45rem; }
+    .guide i:nth-child(4) { inset: auto 0 0 auto; border-width: 0 3px 3px 0; border-radius: 0 0 .45rem 0; }
+    .controls { display: flex; flex-wrap: wrap; gap: .55rem; margin-top: .9rem; }
+    button {
+      min-height: 2.75rem;
+      border: 1px solid #708199;
+      border-radius: .55rem;
+      padding: .55rem .83rem;
+      background: #253249;
+      color: #f0f5fc;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .primary { background: var(--accent); color: #102c27; border-color: var(--accent); }
+    button:hover:not(:disabled) { filter: brightness(1.13); }
+    button:disabled { opacity: .52; cursor: default; }
+    :focus-visible { outline: 3px solid #ffd580; outline-offset: 3px; }
+    .status, .muted { color: var(--muted); font-size: .95rem; }
+    .status { margin-top: .8rem; }
+    #site-name { color: var(--accent); font-size: clamp(1.5rem, 4vw, 2.35rem); line-height: 1.12; overflow-wrap: anywhere; margin-bottom: .95rem; }
+    #payload {
+      background: #0b111b;
+      border: 1px solid var(--line);
+      border-radius: .55rem;
+      padding: .8rem;
+      margin: .35rem 0 0;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      tab-size: 4;
+    }
+    #warnings { color: #ffe3a3; background: #352b1c; border: 1px solid #957747; border-radius: .55rem; padding: .7rem .85rem .7rem 1.85rem; margin: .85rem 0 0; }
+    #warnings li + li { margin-top: .35rem; }
+    #open-link { margin-top: .9rem; }
+    footer { color: var(--muted); margin-top: 1rem; font-size: .9rem; }
+    @media (max-width: 48rem) { .layout { grid-template-columns: minmax(0, 1fr); } }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>QR Code Scanner</h1>
+      <p>Scan a code with your camera or choose a screenshot.</p>
+    </header>
+    <div class="layout">
+      <section class="panel" aria-labelledby="scan-heading">
+        <h2 id="scan-heading">Scan a code</h2>
+        <div class="viewfinder">
+          <video id="video" autoplay muted playsinline aria-hidden="true" hidden></video>
+          <canvas id="preview" role="img" aria-label="Scanned picture" hidden></canvas>
+          <div id="guide" class="guide" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        </div>
+        <div class="controls">
+          <button type="button" id="start" class="primary">Start camera</button>
+          <button type="button" id="stop" disabled>Stop camera</button>
+          <button type="button" id="choose">Scan a picture instead</button>
+          <input id="picture" type="file" accept="image/*" hidden>
+        </div>
+        <p id="status" class="status" role="status">Ready to scan.</p>
+      </section>
+      <section class="panel" aria-labelledby="result-heading">
+        <h2 id="result-heading" tabindex="-1">Scan result</h2>
+        <p id="empty" class="muted">Your result will appear here.</p>
+        <div id="result" hidden>
+          <h3 id="site-name" hidden></h3>
+          <p class="muted" id="payload-label">QR code contents</p>
+          <pre id="payload" aria-labelledby="payload-label" dir="auto"></pre>
+          <ul id="warnings" aria-label="Link warnings" hidden></ul>
+          <button type="button" id="open-link" class="primary" hidden>Open website in a new tab</button>
+        </div>
+      </section>
+    </div>
+    <footer>Camera frames, pictures, and decoded text are processed on this device.</footer>
+    <noscript><p>Enable JavaScript to use the scanner.</p></noscript>
+  </main>
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"
+    integrity="sha384-b5Ya4Bq3qCyz39m2ISh+4DxjAIljdeFwK/BsXLuj9gugaNwAcj/ia15fxNZL9Nlx"
+    crossorigin="anonymous"></script>
+  <script>
+    // v1.0 - Initial build.
+    'use strict';
+
+    // Keep the video separate from the canvas so a successful scan can freeze
+    // the last frame and its outline even after the camera has been released.
+    const byId = (id) => document.getElementById(id);
+    const video = byId('video');
+    const preview = byId('preview');
+    const pixels = preview.getContext('2d', { willReadFrequently: true });
+    const guide = byId('guide');
+    const start = byId('start');
+    const stop = byId('stop');
+    const choose = byId('choose');
+    const picture = byId('picture');
+    const status = byId('status');
+    const empty = byId('empty');
+    const result = byId('result');
+    const resultHeading = byId('result-heading');
+    const siteName = byId('site-name');
+    const payload = byId('payload');
+    const warnings = byId('warnings');
+    const openLink = byId('open-link');
+
+    const shorteners = [
+      'bit.ly', 'bitly.com', 'tinyurl.com', 't.co', 'ow.ly', 'is.gd', 'v.gd',
+      'buff.ly', 'rebrand.ly', 'rb.gy', 'cutt.ly', 'shorturl.at', 'goo.gl',
+      'youtu.be', 'tiny.cc', 't2m.io', 'lnkd.in', 'trib.al', 'amzn.to',
+      'linktr.ee', 'qrco.de', 'short.io', 'bl.ink', 't.ly', 'bit.do', 'dub.sh'
+    ];
+    let stream = null;
+    let scanTimer = null;
+    let generation = 0;
+    let destination = '';
+
+    // Every new operation invalidates older promises and scheduled scans.
+    // Stop every media track immediately, then detach it from the video.
+    function cancelScan({ moveFocus = true } = {}) {
+      generation += 1;
+      clearTimeout(scanTimer);
+      scanTimer = null;
+      if (stream) {
+        for (const track of stream.getTracks()) track.stop();
+        stream = null;
+      }
+      video.pause();
+      video.srcObject = null;
+      video.hidden = true;
+      start.disabled = false;
+      stop.disabled = true;
+      if (moveFocus && document.activeElement === stop) start.focus();
+      return generation;
+    }
+
+    // Reset the displayed result before a fresh scan. Clearing the destination
+    // as well prevents a previous result from opening during the next scan.
+    function resetResult() {
+      destination = '';
+      result.hidden = true;
+      empty.hidden = false;
+      payload.textContent = '';
+      siteName.textContent = '';
+      siteName.hidden = true;
+      warnings.replaceChildren();
+      warnings.hidden = true;
+      openLink.hidden = true;
+      preview.hidden = true;
+      preview.width = 1;
+      preview.height = 1;
+      guide.hidden = false;
+    }
+
+    function scannerAvailable() {
+      if (typeof window.jsQR === 'function' && pixels) return true;
+      status.textContent = 'The QR scanner could not load. Check your connection and reload the page.';
+      return false;
+    }
+
+    // Copy the source to a bounded canvas to keep decoding practical on phones.
+    // The returned corners refer to these same pixels, so the outline aligns.
+    function decode(source, width, height, maxSide) {
+      const scale = Math.min(1, maxSide / Math.max(width, height));
+      const targetWidth = Math.max(1, Math.round(width * scale));
+      const targetHeight = Math.max(1, Math.round(height * scale));
+      if (preview.width !== targetWidth || preview.height !== targetHeight) {
+        preview.width = targetWidth;
+        preview.height = targetHeight;
+      } else {
+        pixels.clearRect(0, 0, targetWidth, targetHeight);
+      }
+      pixels.drawImage(source, 0, 0, targetWidth, targetHeight);
+      const frame = pixels.getImageData(0, 0, targetWidth, targetHeight);
+      return window.jsQR(frame.data, targetWidth, targetHeight, { inversionAttempts: 'attemptBoth' });
+    }
+
+    // Trace the four detected corners. The dark outer stroke keeps the mint
+    // outline visible over both light and dark areas of the original image.
+    function outline(location) {
+      const { topLeftCorner, topRightCorner, bottomRightCorner, bottomLeftCorner } = location;
+      const weight = Math.max(3, Math.min(preview.width, preview.height) / 100);
+      pixels.save();
+      pixels.beginPath();
+      pixels.moveTo(topLeftCorner.x, topLeftCorner.y);
+      pixels.lineTo(topRightCorner.x, topRightCorner.y);
+      pixels.lineTo(bottomRightCorner.x, bottomRightCorner.y);
+      pixels.lineTo(bottomLeftCorner.x, bottomLeftCorner.y);
+      pixels.closePath();
+      pixels.lineJoin = 'round';
+      pixels.strokeStyle = '#0b111b';
+      pixels.lineWidth = weight * 1.8;
+      pixels.stroke();
+      pixels.strokeStyle = '#62ffd0';
+      pixels.lineWidth = weight;
+      pixels.stroke();
+      pixels.restore();
+    }
+
+    // Inspect a URL locally. Require a whole HTTP(S) URL before offering to open
+    // it. Use the parsed hostname, which reflects the actual destination host
+    // even when a URL also contains a username.
+    function inspectLink(raw) {
+      const value = raw.trim();
+      const messages = [];
+      const explicitWebLink = /^https?:\/\//i.test(value);
+      const looksLikeWebLink = /^www\.[^\s]+$/i.test(value);
+      const scheme = value.match(/^([a-z][a-z0-9+.-]*):\S/i);
+
+      if (!explicitWebLink && !looksLikeWebLink) {
+        if (scheme) messages.push('This is not an HTTPS web link. Its contents are displayed as text.');
+        return { url: null, messages };
+      }
+
+      let url;
+      try {
+        if (/[\u0000-\u0020\u007f\\]/u.test(value)) throw new Error('Unexpected characters');
+        url = new URL(looksLikeWebLink ? 'https://' + value : value);
+        if (!url.hostname || !['https:', 'http:'].includes(url.protocol)) throw new Error('Invalid web URL');
+      } catch {
+        messages.push('This web address could not be read.');
+        return { url: null, messages };
+      }
+
+      if (url.protocol === 'http:') messages.push('This link uses HTTP. The connection is unencrypted.');
+      if (looksLikeWebLink) messages.push('The code has no HTTPS prefix. The button will try HTTPS.');
+      const hostname = url.hostname.replace(/\.$/, '');
+      if (shorteners.some((host) => hostname === host || hostname.endsWith('.' + host))) {
+        messages.push('This link uses a known shortener. It may redirect to a different website.');
+      }
+      if (url.username || url.password) {
+        messages.push('This address includes login information. Opening it is disabled.');
+      }
+      return { url, messages };
+    }
+
+    // Present the decoded value with textContent so HTML and scripts in a QR
+    // code are displayed as text. Only the separate button can open a URL.
+    function showResult(code, fromCamera) {
+      const restoreToResult = [start, stop, choose, document.body].includes(document.activeElement);
+      cancelScan({ moveFocus: false });
+      outline(code.location);
+      guide.hidden = true;
+      preview.hidden = false;
+      preview.setAttribute('aria-label', 'Scanned image with an outline around the QR code');
+      payload.textContent = code.data;
+      const { url, messages } = inspectLink(code.data);
+
+      if (url) {
+        siteName.textContent = url.hostname;
+        siteName.hidden = false;
+        if (!url.username && !url.password) {
+          destination = url.href;
+          openLink.hidden = false;
+        }
+      }
+      for (const message of messages) {
+        const item = document.createElement('li');
+        item.textContent = message;
+        warnings.append(item);
+      }
+      warnings.hidden = messages.length === 0;
+      empty.hidden = true;
+      result.hidden = false;
+      status.textContent = fromCamera ? 'QR code found. Camera is off.' : 'QR code found in your picture.';
+      if (restoreToResult) resultHeading.focus();
+    }
+
+    // Sample up to about seven frames per second. Only sample frames already
+    // displayed by the video, and let the browser rest between decode attempts.
+    function scanCamera(ticket) {
+      if (ticket !== generation) return;
+      if (video.readyState >= 2 && video.videoWidth && video.videoHeight) {
+        try {
+          const code = decode(video, video.videoWidth, video.videoHeight, 960);
+          if (code) {
+            showResult(code, true);
+            return;
+          }
+        } catch {
+          cancelScan();
+          status.textContent = 'The camera image could not be scanned. Try starting the camera again.';
+          return;
+        }
+      }
+      scanTimer = setTimeout(() => scanCamera(ticket), 150);
+    }
+
+    // Request the rear camera when one is available. The browser can select
+    // another camera on a desktop or a device without a rear camera.
+    start.addEventListener('click', async () => {
+      if (!scannerAvailable()) return;
+      if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+        status.textContent = 'Camera access requires a supported browser on HTTPS or localhost. You can still scan a picture.';
+        return;
+      }
+
+      const ticket = cancelScan();
+      resetResult();
+      start.disabled = true;
+      stop.disabled = false;
+      stop.focus();
+      status.textContent = 'Waiting for camera permission…';
+
+      try {
+        const camera = await navigator.mediaDevices.getUserMedia({
+          audio: false,
+          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } }
+        });
+        if (ticket !== generation) {
+          for (const track of camera.getTracks()) track.stop();
+          return;
+        }
+        stream = camera;
+        for (const track of camera.getVideoTracks()) {
+          track.addEventListener('ended', () => {
+            if (ticket !== generation) return;
+            cancelScan();
+            status.textContent = 'The camera disconnected. Restart it or scan a picture.';
+          }, { once: true });
+        }
+        video.srcObject = camera;
+        video.hidden = false;
+        await video.play();
+        if (ticket !== generation) return;
+        status.textContent = 'Camera on. Hold a QR code in view.';
+        scanCamera(ticket);
+      } catch (error) {
+        if (ticket !== generation) return;
+        cancelScan();
+        if (error.name === 'NotAllowedError' || error.name === 'SecurityError') {
+          status.textContent = 'Camera access was blocked. Allow Camera in your browser’s site settings and press Start camera again, or scan a picture.';
+        } else if (error.name === 'NotFoundError') {
+          status.textContent = 'No camera was found. Connect a camera or scan a picture.';
+        } else {
+          status.textContent = 'The camera could not start. Check whether another app is using it, then try again or scan a picture.';
+        }
+      }
+    });
+
+    stop.addEventListener('click', () => {
+      cancelScan();
+      status.textContent = 'Camera is off.';
+    });
+
+    // Read the selected image through a temporary local object URL. Try a
+    // smaller copy first and retry with more detail for small codes in screenshots.
+    choose.addEventListener('click', () => {
+      if (scannerAvailable()) picture.click();
+    });
+
+    picture.addEventListener('change', async () => {
+      const file = picture.files[0];
+      picture.value = '';
+      if (!file) return;
+      const ticket = cancelScan();
+      resetResult();
+      status.textContent = 'Scanning your picture…';
+      const objectUrl = URL.createObjectURL(file);
+      try {
+        const image = new Image();
+        image.src = objectUrl;
+        await image.decode();
+        if (ticket !== generation) return;
+        const { naturalWidth: width, naturalHeight: height } = image;
+        let code = decode(image, width, height, 1400);
+        if (!code && Math.max(width, height) > 1400) code = decode(image, width, height, 4096);
+        if (code) {
+          showResult(code, false);
+        } else {
+          guide.hidden = true;
+          preview.hidden = false;
+          preview.setAttribute('aria-label', 'Selected picture. No QR code was found.');
+          status.textContent = 'No QR code found. Try a sharper picture or crop the screenshot closer to the code.';
+        }
+      } catch {
+        if (ticket === generation) status.textContent = 'This picture could not be read. Try a PNG or JPEG screenshot.';
+      } finally {
+        URL.revokeObjectURL(objectUrl);
+      }
+    });
+
+    // Open a validated address only after a click or keyboard activation.
+    // No opener or referrer is passed to the destination website.
+    openLink.addEventListener('click', () => {
+      if (destination) window.open(destination, '_blank', 'noopener,noreferrer');
+    });
+
+    // Release the camera when leaving the page, including history navigation.
+    window.addEventListener('pagehide', () => {
+      const wasScanning = stop.disabled === false;
+      cancelScan({ moveFocus: false });
+      if (wasScanning) status.textContent = 'Camera is off.';
+    });
+  </script>
+</body>
+</html>
