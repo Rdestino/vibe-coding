@@ -1,0 +1,820 @@
+<!doctype html>
+<!--
+  Firework Night • v1.0 — initial build
+  v1.1 — add score, best score, and saved player settings
+  Libraries: none. This file uses only built-in browser APIs.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Firework Night</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: system-ui, sans-serif;
+      background: #0b101e;
+      color: #fff6e5;
+      --muted: #bfc6dc;
+      --edge: #374056;
+      --accent: #ffe1a1;
+    }
+
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main { width: min(100% - 2rem, 65rem); margin: 0 auto; padding: clamp(1.4rem, 5vw, 3.25rem) 0 2rem; }
+    header { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1rem; margin-bottom: 1.3rem; }
+    h1, h2 { font-family: Georgia, serif; font-weight: 400; margin: 0; }
+    h1 { font-size: clamp(2.5rem, 7vw, 4.6rem); letter-spacing: -.055em; line-height: 1; }
+    h2 { font-size: clamp(2rem, 6vw, 3.4rem); line-height: 1; }
+    p { line-height: 1.55; margin: .6rem 0 0; }
+    header p, .controls p { color: var(--muted); }
+    button, input, select { font: inherit; }
+    button {
+      min-height: 44px;
+      padding: .55rem 1rem;
+      color: inherit;
+      background: #192239;
+      border: 1px solid #586582;
+      border-radius: .55rem;
+      cursor: pointer;
+    }
+    button:hover:not(:disabled) { background: #283552; }
+    button:disabled { opacity: .55; cursor: default; }
+    button.primary { background: var(--accent); color: #15182a; border-color: var(--accent); font-weight: 700; }
+    button.primary:hover:not(:disabled) { background: #fff0cf; }
+    :focus-visible, canvas:focus { outline: 3px solid #ffe1a1; outline-offset: 4px; }
+    [hidden] { display: none !important; }
+    .stage { position: relative; border: 1px solid var(--edge); border-radius: 1rem; background: #121930; }
+    canvas {
+      display: block;
+      width: 100%;
+      aspect-ratio: 1.8;
+      min-height: 14rem;
+      max-height: 67svh;
+      border-radius: inherit;
+      cursor: crosshair;
+      touch-action: none;
+    }
+    .screen {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: .75rem;
+      border-radius: inherit;
+      background: #080d1c55;
+      text-align: center;
+    }
+    .card {
+      max-width: 28rem;
+      padding: clamp(.9rem, 3vw, 1.9rem);
+      border: 1px solid #8894b456;
+      border-radius: .9rem;
+      background: #111a30f5;
+      box-shadow: 0 .8rem 4rem #080c1b99;
+    }
+    .card p { color: #e1e5f4; margin: .65rem 0 1rem; }
+    .controls {
+      margin-top: 1rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: .8rem 1.2rem;
+    }
+    .controls p { margin: 0; font-size: .95rem; }
+    .aim { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem 1.2rem; }
+    .aim label { display: grid; gap: .2rem; min-width: 7.5rem; color: #e1e5f4; font-size: .86rem; }
+    .aim input { margin: 0; width: 100%; min-height: 28px; accent-color: var(--accent); }
+    .scoreboard { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; }
+    .preferences { margin-top: 1rem; border: 1px solid var(--edge); border-radius: .55rem; padding: .75rem 1rem; }
+    .preferences summary { display: list-item; width: fit-content; min-height: 44px; padding: .55rem 0; cursor: pointer; }
+    .preference-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.25rem; }
+    .preference-controls label { display: flex; align-items: center; gap: .5rem; min-height: 44px; }
+    .preference-controls select { min-height: 44px; color: inherit; background: #192239; border: 1px solid #586582; border-radius: .55rem; padding: .45rem; }
+    .preference-controls input { accent-color: var(--accent); }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    @media (max-width: 38rem) {
+      canvas { aspect-ratio: 1.12; }
+      .aim { width: 100%; }
+      .aim label { flex: 1 1 6rem; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div>
+        <h1>Firework Night</h1>
+        <p>Light up the sky over a quiet mountain lake.</p>
+      </div>
+      <button type="button" id="pause" aria-keyshortcuts="P" disabled>Pause</button>
+    </header>
+
+    <section class="stage" aria-label="Firework show">
+      <canvas id="sky" tabindex="-1" aria-label="Interactive night sky" aria-describedby="instructions" aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Space Enter">
+        Your browser needs canvas support to show the fireworks.
+      </canvas>
+      <div class="screen" id="screen">
+        <div class="card">
+          <h2 id="screen-title">Ready to launch?</h2>
+          <p id="screen-message">Choose where each firework bursts. Hold to keep the show going.</p>
+          <button type="button" class="primary" id="show-action">Start show</button>
+        </div>
+      </div>
+    </section>
+
+    <div class="controls">
+      <p id="instructions">Click or touch the sky. With the sky focused, use the arrow keys to aim, Space or Enter to launch, and P to pause.</p>
+      <div class="aim">
+        <label>Horizontal aim <input id="horizontal" type="range" min="0" max="100" value="50" disabled></label>
+        <label>Vertical aim <input id="vertical" type="range" min="0" max="100" value="35" disabled></label>
+        <button type="button" id="launch" disabled>Launch firework</button>
+      </div>
+    </div>
+    <div class="controls scoreboard" role="group" aria-label="Firework scores">
+      <span>Score <strong id="score">0</strong></span>
+      <span>Best score <strong id="best-score">0</strong></span>
+      <button type="button" id="forget-best">Forget my best score</button>
+    </div>
+    <details class="preferences">
+      <summary>Settings</summary>
+      <div class="preference-controls">
+        <label>Color <select id="firework-color"></select></label>
+        <label>Rocket speed <select id="firework-speed"></select></label>
+        <label><input id="firework-sound" type="checkbox"> Sound</label>
+        <button type="button" id="reset-settings">Reset to defaults</button>
+      </div>
+    </details>
+    <div class="sr-only" id="announcement" role="status" aria-atomic="true"></div>
+    <noscript><p>Enable JavaScript to launch fireworks.</p></noscript>
+  </main>
+
+  <script>
+    'use strict';
+    // v1.1 — add score, best score, and saved player settings
+
+    // SETTINGS: Positions are measured in CSS pixels, speeds in pixels per second,
+    // and durations in seconds. Percentages describe positions within the canvas.
+    const SETTINGS = {
+      stars: 46,
+      twinkleSpeed: 1.15,
+      launchInterval: 0.23,
+      rocketSpeed: 680,
+      rocketMinTime: 0.25,
+      trailPoints: 12,
+      sparkCount: 54,
+      sparkMinSpeed: 44,
+      sparkMaxSpeed: 158,
+      sparkGravity: 85,
+      sparkMinLife: 0.7,
+      sparkMaxLife: 1.35,
+      reducedSparkCount: 23,
+      reducedBurstRadius: 34,
+      reducedBurstLife: 0.85,
+      reducedFadeIn: 0.18,
+      aimStep: 4,
+      aimMargin: 3,
+      aimRadius: 9,
+      maxEffects: 24,
+      colors: [
+        { name: 'gold', light: '255, 206, 112' },
+        { name: 'rose', light: '255, 130, 172' },
+        { name: 'lavender', light: '199, 164, 255' },
+        { name: 'mint', light: '134, 244, 212' },
+        { name: 'blue', light: '137, 203, 255' }
+      ]
+    };
+
+    // PLAYER SETTINGS: These are the original show's defaults. Rocket speed
+    // options multiply the original travel speed. One point is awarded per launch.
+    const DEFAULTS = Object.freeze({ color: 'cycle', speed: 'normal', sound: false, x: 50, y: 35 });
+    const SPEEDS = [
+      { value: 'slow', label: 'Slow', multiplier: 0.7 },
+      { value: 'normal', label: 'Normal', multiplier: 1 },
+      { value: 'fast', label: 'Fast', multiplier: 1.4 }
+    ];
+    const STORAGE_KEYS = { best: 'firework-night.best-score', settings: 'firework-night.settings' };
+
+    const sky = document.getElementById('sky');
+    const ctx = sky.getContext('2d');
+    const backdrop = document.createElement('canvas');
+    const scenery = backdrop.getContext('2d');
+    const pauseButton = document.getElementById('pause');
+    const screen = document.getElementById('screen');
+    const screenTitle = document.getElementById('screen-title');
+    const screenMessage = document.getElementById('screen-message');
+    const showAction = document.getElementById('show-action');
+    const horizontal = document.getElementById('horizontal');
+    const vertical = document.getElementById('vertical');
+    const launchButton = document.getElementById('launch');
+    const scoreText = document.getElementById('score');
+    const bestText = document.getElementById('best-score');
+    const forgetButton = document.getElementById('forget-best');
+    const colorSelect = document.getElementById('firework-color');
+    const speedSelect = document.getElementById('firework-speed');
+    const soundInput = document.getElementById('firework-sound');
+    const resetButton = document.getElementById('reset-settings');
+    const announcement = document.getElementById('announcement');
+    const motion = matchMedia('(prefers-reduced-motion: reduce)');
+
+    let width = 0;
+    let height = 0;
+    let pixelRatio = 1;
+    let mode = 'ready';
+    let frameId = 0;
+    let lastFrame = null;
+    let skyTime = 0;
+    let pointerId = null;
+    let launchKey = null;
+    let heldTarget = null;
+    let untilNextLaunch = 0;
+    let showAim = false;
+    let nextColor = 0;
+    let effects = [];
+    let score = 0;
+    let bestScore = readStored(STORAGE_KEYS.best);
+    if (!Number.isSafeInteger(bestScore) || bestScore < 0) bestScore = 0;
+    let preferences = loadPreferences();
+    const aim = { x: preferences.x, y: preferences.y };
+    let audioContext;
+
+    // Storage access can throw even when reading the localStorage property.
+    // Keep all reads, writes, and removals optional so the live game still works.
+    function readStored(key) {
+      try {
+        return JSON.parse(window.localStorage.getItem(key));
+      } catch {
+        return null;
+      }
+    }
+
+    function saveStored(key, value) {
+      try {
+        if (value === undefined) window.localStorage.removeItem(key);
+        else window.localStorage.setItem(key, JSON.stringify(value));
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    // Restore each preference independently. An older or damaged value falls
+    // back to its default while valid choices from the same save are retained.
+    function loadPreferences() {
+      const saved = readStored(STORAGE_KEYS.settings) ?? {};
+      const validAim = value => Number.isInteger(value) && value >= 0 && value <= 100;
+      return {
+        color: SETTINGS.colors.some(color => color.name === saved.color) ? saved.color : DEFAULTS.color,
+        speed: SPEEDS.some(speed => speed.value === saved.speed) ? saved.speed : DEFAULTS.speed,
+        sound: typeof saved.sound === 'boolean' ? saved.sound : DEFAULTS.sound,
+        x: validAim(saved.x) ? saved.x : DEFAULTS.x,
+        y: validAim(saved.y) ? saved.y : DEFAULTS.y
+      };
+    }
+
+    // Update the visible totals as soon as a firework launches. Write only
+    // when the record improves, so refreshing mid-show preserves the best.
+    function countLaunch() {
+      scoreText.textContent = ++score;
+      if (score > bestScore) {
+        bestText.textContent = bestScore = score;
+        saveStored(STORAGE_KEYS.best, bestScore);
+      }
+    }
+
+    // Build native, labeled menus from the same options used by the animation.
+    // Use a single function to show the loaded preferences and restore defaults.
+    function showPreferences() {
+      colorSelect.value = preferences.color;
+      speedSelect.value = preferences.speed;
+      soundInput.checked = preferences.sound;
+      setAim(preferences.x, preferences.y, false);
+      showAim = false;
+    }
+
+    // Make an optional, quiet launch sound using the browser's audio API.
+    // Create or wake the audio context only after a user gesture and only when
+    // sound is enabled. If audio is unavailable, the show stays playable.
+    function enableAudio() {
+      if (!preferences.sound || !window.AudioContext) return;
+      try {
+        audioContext ??= new window.AudioContext();
+        if (audioContext.state === 'suspended') audioContext.resume().catch(() => {});
+      } catch {
+        // The browser may disallow audio on this device or in this preview.
+      }
+    }
+
+    function playLaunchSound() {
+      if (!preferences.sound || audioContext?.state !== 'running') return;
+      const now = audioContext.currentTime;
+      const tone = audioContext.createOscillator();
+      const volume = audioContext.createGain();
+      tone.frequency.setValueAtTime(220, now);
+      tone.frequency.exponentialRampToValueAtTime(520, now + .14);
+      volume.gain.setValueAtTime(.0001, now);
+      volume.gain.exponentialRampToValueAtTime(.06, now + .025);
+      volume.gain.exponentialRampToValueAtTime(.0001, now + .18);
+      tone.connect(volume).connect(audioContext.destination);
+      tone.start(now);
+      tone.stop(now + .18);
+    }
+
+    // A repeatable random sequence gives the landscape the same composition
+    // on each resize. Sparks use regular randomness so each burst differs.
+    function sceneRandom(seed) {
+      return () => {
+        seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+        return seed / 4294967296;
+      };
+    }
+
+    const skyRandom = sceneRandom(817);
+    const stars = Array.from({ length: SETTINGS.stars }, () => ({
+      x: .025 + skyRandom() * .95,
+      y: .035 + skyRandom() * .67,
+      radius: .45 + skyRandom() * 1.05,
+      phase: skyRandom() * Math.PI * 2
+    }));
+
+    function ridge(color, points, bottom) {
+      scenery.fillStyle = color;
+      scenery.beginPath();
+      for (const [x, y] of points) scenery.lineTo(x * width, y * height);
+      scenery.lineTo(width, bottom * height);
+      scenery.lineTo(0, bottom * height);
+      scenery.closePath();
+      scenery.fill();
+    }
+
+    // Paint the scenery once per resize and reuse it on every animation frame.
+    // The moon, mountain silhouettes and lake are all drawn with canvas shapes.
+    function paintBackdrop() {
+      scenery.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+      const skyGradient = scenery.createLinearGradient(0, 0, 0, height);
+      skyGradient.addColorStop(0, '#121a37');
+      skyGradient.addColorStop(.62, '#293453');
+      skyGradient.addColorStop(1, '#715675');
+      scenery.fillStyle = skyGradient;
+      scenery.fillRect(0, 0, width, height);
+
+      const glow = scenery.createRadialGradient(width * .72, height * .65, 0, width * .72, height * .65, width * .55);
+      glow.addColorStop(0, '#c5869159');
+      glow.addColorStop(1, '#c5869100');
+      scenery.fillStyle = glow;
+      scenery.fillRect(0, 0, width, height);
+
+      const moonX = width * .78;
+      const moonY = height * .24;
+      const radius = Math.min(width, height) * .052;
+      scenery.fillStyle = '#ffe9b7';
+      scenery.beginPath();
+      scenery.arc(moonX, moonY, radius, 0, Math.PI * 2);
+      scenery.fill();
+      scenery.fillStyle = '#ebce9e75';
+      for (const [x, y, size] of [[-.33, .24, .21], [.35, -.3, .25], [.26, .48, .13]]) {
+        scenery.beginPath();
+        scenery.arc(moonX + x * radius, moonY + y * radius, size * radius, 0, Math.PI * 2);
+        scenery.fill();
+      }
+
+      ridge('#394260', [[0,.75],[.1,.65],[.19,.7],[.3,.58],[.37,.68],[.45,.71],[.55,.63],[.63,.74],[.76,.61],[.9,.73],[1,.64]], .85);
+      ridge('#232d48', [[0,.8],[.07,.74],[.16,.78],[.26,.68],[.35,.77],[.45,.73],[.56,.79],[.68,.72],[.75,.79],[.93,.66],[1,.72]], .86);
+
+      const water = scenery.createLinearGradient(0, .81 * height, 0, height);
+      water.addColorStop(0, '#262c48');
+      water.addColorStop(1, '#11182a');
+      scenery.fillStyle = water;
+      scenery.fillRect(0, .82 * height, width, .18 * height);
+
+      const waterRandom = sceneRandom(54);
+      scenery.lineWidth = 1;
+      for (let i = 0; i < 58; i++) {
+        const y = (.831 + waterRandom() * .16) * height;
+        const x = (.5 + waterRandom() * .46) * width;
+        const length = (3 + waterRandom() * width * .045);
+        scenery.strokeStyle = i % 3 === 0 ? '#d3a5af42' : '#7e91b83d';
+        scenery.beginPath();
+        scenery.moveTo(x - length / 2, y);
+        scenery.lineTo(x + length / 2, y);
+        scenery.stroke();
+      }
+
+      ridge('#111a2c', [[0,.8],[.11,.815],[.24,.867],[.3,.91],[.13,.95],[0,1]], 1);
+      ridge('#111a2c', [[0,1],[.84,1],[.88,.935],[.95,.9],[1,.88]], 1);
+      const treeRandom = sceneRandom(24);
+      scenery.fillStyle = '#101929';
+      for (let i = 0; i < 33; i++) {
+        const side = i < 22 ? 0 : 1;
+        const offset = treeRandom();
+        const x = side ? (.889 + offset * .13) * width : offset * .28 * width;
+        const y = (side ? .97 - offset * .095 : .83 + offset * .083) * height;
+        const size = (12 + treeRandom() * 43) * Math.min(1, height / 410);
+        for (let level = 0; level < 3; level++) {
+          const top = y - size + level * size * .22;
+          const half = size * (.14 + level * .044);
+          scenery.beginPath();
+          scenery.moveTo(x, top);
+          scenery.lineTo(x + half, top + size * .54);
+          scenery.lineTo(x - half, top + size * .54);
+          scenery.closePath();
+          scenery.fill();
+        }
+      }
+    }
+
+    // Keep the artwork sharp on high-density displays while using CSS-pixel
+    // coordinates for pointer input and animation. Preserve effect positions on resize.
+    function resize() {
+      const bounds = sky.getBoundingClientRect();
+      const oldWidth = width;
+      const oldHeight = height;
+      width = bounds.width;
+      height = bounds.height;
+      if (!width || !height) return;
+      pixelRatio = Math.min(devicePixelRatio || 1, 3);
+      sky.width = backdrop.width = Math.round(width * pixelRatio);
+      sky.height = backdrop.height = Math.round(height * pixelRatio);
+      ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+
+      if (oldWidth && oldHeight) {
+        for (const effect of effects) {
+          effect.x *= width / oldWidth;
+          effect.y *= height / oldHeight;
+          effect.startX *= width / oldWidth;
+          for (const spark of effect.sparks) {
+            spark.x *= width / oldWidth;
+            spark.y *= height / oldHeight;
+          }
+        }
+      }
+      paintBackdrop();
+      draw();
+    }
+
+    const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
+    const between = (min, max) => min + Math.random() * (max - min);
+
+    // Keep the keyboard aiming sliders and spoken values in sync. Initialization
+    // and reset update the controls without immediately writing them back.
+    function setAim(x, y, remember = true) {
+      aim.x = clamp(Math.round(x), 0, 100);
+      aim.y = clamp(Math.round(y), 0, 100);
+      horizontal.value = aim.x;
+      vertical.value = aim.y;
+      horizontal.setAttribute('aria-valuetext', aim.x + ' percent from the left');
+      vertical.setAttribute('aria-valuetext', aim.y + ' percent from the bottom');
+      showAim = true;
+      if (remember) {
+        preferences.x = aim.x;
+        preferences.y = aim.y;
+        saveStored(STORAGE_KEYS.settings, preferences);
+      }
+    }
+
+    function aimTarget() {
+      const usable = 100 - SETTINGS.aimMargin * 2;
+      return {
+        x: SETTINGS.aimMargin + aim.x / 100 * usable,
+        y: 100 - (SETTINGS.aimMargin + aim.y / 100 * usable)
+      };
+    }
+
+    // A normal firework travels from the bottom to its target. Reduced-motion
+    // fireworks appear in place and gently fade, with no travel, trails or twinkle.
+    function launch(target, describe = false) {
+      if (mode !== 'running' || !width || !height) return;
+      const x = target.x * width / 100;
+      const y = target.y * height / 100;
+      const startX = clamp(x + between(-.13, .13) * width, 0, width);
+      const distance = Math.hypot(x - startX, height - y);
+      const speed = SPEEDS.find(option => option.value === preferences.speed).multiplier;
+      const duration = Math.max(SETTINGS.rocketMinTime, distance / SETTINGS.rocketSpeed) / speed;
+      const color = preferences.color === 'cycle'
+        ? SETTINGS.colors[nextColor++ % SETTINGS.colors.length]
+        : SETTINGS.colors.find(option => option.name === preferences.color);
+      const effect = { x, y, startX, duration, color, age: 0, burst: false, sparks: [] };
+      if (effects.length >= SETTINGS.maxEffects) effects.shift();
+      effects.push(effect);
+      countLaunch();
+      if (motion.matches) burst(effect);
+      playLaunchSound();
+      if (describe) {
+        announcement.textContent = color.name[0].toUpperCase() + color.name.slice(1) +
+          ' firework aimed ' + aim.x + ' percent from the left and ' + aim.y + ' percent from the bottom.';
+      }
+    }
+
+    // Give every spark a direction, speed and lifetime. Reduced motion places
+    // the sparks directly into a small ring and assigns them zero velocity.
+    function burst(effect) {
+      effect.burst = true;
+      const reduced = motion.matches;
+      const count = reduced ? SETTINGS.reducedSparkCount : SETTINGS.sparkCount;
+      for (let index = 0; index < count; index++) {
+        const angle = (index + between(-.3, .3)) / count * 2 * Math.PI;
+        const speed = reduced ? 0 : between(SETTINGS.sparkMinSpeed, SETTINGS.sparkMaxSpeed);
+        const distance = reduced ? SETTINGS.reducedBurstRadius * between(.55, 1) : 0;
+        effect.sparks.push({
+          x: effect.x + Math.cos(angle) * distance,
+          y: effect.y + Math.sin(angle) * distance,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          size: between(1, 2.5),
+          life: reduced ? SETTINGS.reducedBurstLife : between(SETTINGS.sparkMinLife, SETTINGS.sparkMaxLife),
+          age: 0
+        });
+      }
+    }
+
+    // Update the show with elapsed seconds, independent of refresh rate.
+    // When a rocket reaches its target mid-frame, only the remaining time
+    // in that frame applies to its newly created sparks.
+    function update(seconds) {
+      if (!motion.matches) skyTime += seconds;
+      for (const effect of effects) {
+        let sparkTime = seconds;
+        if (!effect.burst) {
+          effect.age += seconds;
+          if (effect.age < effect.duration) continue;
+          burst(effect);
+          sparkTime = effect.age - effect.duration;
+        }
+
+        const gravity = motion.matches ? 0 : SETTINGS.sparkGravity;
+        for (const spark of effect.sparks) {
+          spark.x += spark.vx * sparkTime;
+          spark.y += spark.vy * sparkTime + gravity * sparkTime * sparkTime / 2;
+          spark.vy += gravity * sparkTime;
+          spark.age += sparkTime;
+        }
+        effect.sparks = effect.sparks.filter(spark => spark.age < spark.life);
+      }
+      effects = effects.filter(effect => !effect.burst || effect.sparks.length > 0);
+
+      if (heldTarget || launchKey) {
+        untilNextLaunch -= seconds;
+        if (untilNextLaunch <= 0) {
+          launch(heldTarget || aimTarget());
+          // Keep the cadence across refresh rates and skip missed launches if a frame stalls.
+          untilNextLaunch = SETTINGS.launchInterval + untilNextLaunch % SETTINGS.launchInterval;
+        }
+      }
+    }
+
+    function dot(x, y, radius, color, opacity) {
+      ctx.fillStyle = 'rgba(' + color + ', ' + opacity + ')';
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function drawRocket(effect) {
+      const progress = effect.age / effect.duration;
+      for (let index = SETTINGS.trailPoints - 1; index >= 0; index--) {
+        const position = progress - index * .018;
+        if (position < 0) continue;
+        const fade = 1 - index / SETTINGS.trailPoints;
+        const x = effect.startX + (effect.x - effect.startX) * position;
+        const y = height + (effect.y - height) * position;
+        dot(x, y, .8 + 2 * fade, effect.color.light, .72 * fade);
+      }
+    }
+
+    // Draw the scenery, stars, fireworks and aiming marker in that order.
+    // All decorative motion is suppressed by the system's reduced-motion setting.
+    function draw() {
+      if (!width || !height) return;
+      ctx.clearRect(0, 0, width, height);
+      ctx.drawImage(backdrop, 0, 0, width, height);
+      for (const star of stars) {
+        const twinkle = motion.matches ? 0 : .23 * Math.sin(skyTime * SETTINGS.twinkleSpeed + star.phase);
+        dot(star.x * width, star.y * height, star.radius, '231, 234, 255', .57 + twinkle);
+      }
+
+      for (const effect of effects) {
+        if (!effect.burst) {
+          drawRocket(effect);
+          continue;
+        }
+
+        for (const spark of effect.sparks) {
+          const fadeIn = motion.matches ? Math.min(spark.age / SETTINGS.reducedFadeIn, 1) : 1;
+          const opacity = .83 * fadeIn * (1 - spark.age / spark.life);
+          if (!motion.matches) {
+            ctx.strokeStyle = 'rgba(' + effect.color.light + ', ' + opacity * .46 + ')';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(spark.x, spark.y);
+            ctx.lineTo(spark.x - spark.vx * .035, spark.y - spark.vy * .035);
+            ctx.stroke();
+          }
+          dot(spark.x, spark.y, spark.size, effect.color.light, opacity);
+        }
+      }
+
+      if (mode === 'running' && showAim) {
+        const target = aimTarget();
+        const x = target.x * width / 100;
+        const y = target.y * height / 100;
+        const r = SETTINGS.aimRadius;
+        ctx.strokeStyle = '#fff6de';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.moveTo(x - r - 4, y);
+        ctx.lineTo(x - r + 4, y);
+        ctx.moveTo(x + r - 4, y);
+        ctx.lineTo(x + r + 4, y);
+        ctx.stroke();
+      }
+    }
+
+    // Request a new frame only while the show is running. Reset the previous
+    // timestamp when resuming so paused or hidden time never advances a firework.
+    function frame(timestamp) {
+      const seconds = lastFrame === null ? 0 : (timestamp - lastFrame) / 1000;
+      lastFrame = timestamp;
+      update(seconds);
+      draw();
+      frameId = requestAnimationFrame(frame);
+    }
+
+    function releasePointer() {
+      const id = pointerId;
+      pointerId = null;
+      heldTarget = null;
+      if (id !== null && sky.hasPointerCapture(id)) sky.releasePointerCapture(id);
+    }
+
+    function resume() {
+      if (document.hidden || mode === 'running') return;
+      enableAudio();
+      mode = 'running';
+      screen.hidden = true;
+      sky.tabIndex = 0;
+      pauseButton.disabled = false;
+      pauseButton.textContent = 'Pause';
+      horizontal.disabled = vertical.disabled = launchButton.disabled = false;
+      lastFrame = null;
+      frameId = requestAnimationFrame(frame);
+      sky.focus({ preventScroll: true });
+    }
+
+    function pause() {
+      if (mode !== 'running') return;
+      mode = 'paused';
+      cancelAnimationFrame(frameId);
+      releasePointer();
+      launchKey = null;
+      showAim = false;
+      sky.tabIndex = -1;
+      pauseButton.textContent = 'Resume';
+      horizontal.disabled = vertical.disabled = launchButton.disabled = true;
+      screenTitle.textContent = 'Show paused';
+      screenMessage.textContent = 'Resume whenever you’re ready.';
+      showAction.textContent = 'Resume show';
+      screen.hidden = false;
+      draw();
+      if (!document.hidden) showAction.focus({ preventScroll: true });
+    }
+
+    function togglePause() {
+      if (mode === 'running') pause();
+      else if (mode === 'paused') resume();
+    }
+
+    // Pointer capture keeps a hold connected to the sky even outside its edge.
+    // Mouse, touch and pen share this code, and a second pointer is ignored.
+    function targetFromPointer(event) {
+      const bounds = sky.getBoundingClientRect();
+      return {
+        x: clamp((event.clientX - bounds.left) / bounds.width * 100, 0, 100),
+        y: clamp((event.clientY - bounds.top) / bounds.height * 100, 0, 100)
+      };
+    }
+
+    sky.addEventListener('pointerdown', event => {
+      if (mode !== 'running' || event.button !== 0 || pointerId !== null) return;
+      event.preventDefault();
+      sky.focus({ preventScroll: true });
+      launchKey = null;
+      pointerId = event.pointerId;
+      sky.setPointerCapture(pointerId);
+      heldTarget = targetFromPointer(event);
+      showAim = false;
+      launch(heldTarget);
+      untilNextLaunch = SETTINGS.launchInterval;
+    });
+    sky.addEventListener('pointermove', event => {
+      if (event.pointerId === pointerId) heldTarget = targetFromPointer(event);
+    });
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+      sky.addEventListener(type, event => {
+        if (event.pointerId === pointerId) releasePointer();
+      });
+    }
+
+    // Arrow keys aim from the focused sky. Holding the launch key uses the
+    // same timer as a pointer hold. The labeled sliders and launch button
+    // provide a second way to aim and launch with a screen reader.
+    const directions = {
+      ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowDown: [0, -1], ArrowUp: [0, 1]
+    };
+
+    sky.addEventListener('keydown', event => {
+      if (mode !== 'running' || event.altKey || event.ctrlKey || event.metaKey) return;
+      const direction = directions[event.key];
+      if (direction) {
+        event.preventDefault();
+        setAim(aim.x + direction[0] * SETTINGS.aimStep, aim.y + direction[1] * SETTINGS.aimStep);
+      } else if (event.key === ' ' || event.key === 'Enter') {
+        event.preventDefault();
+        if (event.repeat || launchKey || heldTarget) return;
+        launchKey = event.key;
+        showAim = true;
+        launch(aimTarget(), true);
+        untilNextLaunch = SETTINGS.launchInterval;
+      }
+    });
+
+    sky.addEventListener('blur', () => { launchKey = null; });
+    document.addEventListener('keyup', event => {
+      if (event.key === launchKey) launchKey = null;
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key.toLowerCase() !== 'p' || event.repeat || event.altKey || event.ctrlKey || event.metaKey) return;
+      togglePause();
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) pause();
+    });
+    window.addEventListener('blur', () => {
+      releasePointer();
+      launchKey = null;
+    });
+
+    showAction.addEventListener('click', resume);
+    pauseButton.addEventListener('click', togglePause);
+    horizontal.addEventListener('input', () => setAim(Number(horizontal.value), aim.y));
+    vertical.addEventListener('input', () => setAim(aim.x, Number(vertical.value)));
+    launchButton.addEventListener('click', () => {
+      showAim = true;
+      launch(aimTarget(), true);
+    });
+
+    colorSelect.add(new Option('Cycle through colors', DEFAULTS.color));
+    for (const color of SETTINGS.colors) {
+      colorSelect.add(new Option(color.name[0].toUpperCase() + color.name.slice(1), color.name));
+    }
+    for (const speed of SPEEDS) speedSelect.add(new Option(speed.label, speed.value));
+
+    // Apply changes immediately and remember them when the browser allows it.
+    for (const control of [colorSelect, speedSelect, soundInput]) {
+      control.addEventListener('change', () => {
+        preferences.color = colorSelect.value;
+        preferences.speed = speedSelect.value;
+        preferences.sound = soundInput.checked;
+        saveStored(STORAGE_KEYS.settings, preferences);
+        if (control === soundInput) enableAudio();
+      });
+    }
+
+    // Clear only the requested record. Both actions update this session even
+    // if storage is blocked, and leave the other saved record alone.
+    resetButton.addEventListener('click', () => {
+      preferences = { ...DEFAULTS };
+      showPreferences();
+      const saved = saveStored(STORAGE_KEYS.settings);
+      announcement.textContent = saved ? 'Default settings restored.' : 'Default settings restored for this visit. Browser storage is unavailable.';
+    });
+    forgetButton.addEventListener('click', () => {
+      bestText.textContent = bestScore = 0;
+      const saved = saveStored(STORAGE_KEYS.best);
+      announcement.textContent = saved ? 'Best score cleared.' : 'Best score cleared for this visit. Browser storage is unavailable.';
+    });
+
+    // Apply operating-system preferences live and drop active effects so
+    // existing moving particles cannot carry over into reduced-motion mode.
+    motion.addEventListener('change', () => {
+      effects = [];
+      draw();
+    });
+
+    // Show the saved state before the user starts or interacts with the canvas.
+    bestText.textContent = bestScore;
+    showPreferences();
+    if (ctx && scenery) {
+      resize();
+      new ResizeObserver(resize).observe(sky);
+    } else {
+      showAction.disabled = true;
+      screenTitle.textContent = 'Canvas unavailable';
+      screenMessage.textContent = 'Open this file in a browser that supports Canvas 2D.';
+    }
+  </script>
+</body>
+</html>
