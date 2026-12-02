@@ -1,1 +1,607 @@
+checklist. To use Send to my phone, open the hosted checklist on both devices. The hosted page requires ChatGPT sign-in.
+<!DOCTYPE html>
+<!--
+  v1.0 - Initial build.
+  Library: qrcode-generator 1.4.4, by Kazuhiko Arase (MIT).
+  Source: https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js
+  Purpose: encodes a share URL as a QR code entirely in the browser.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="description" content="A Disney packing checklist you can save in your browser and send to your phone.">
+  <title>Disney Packing List</title>
 
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: system-ui, sans-serif;
+      color: #172b40;
+      background: #eff6f6;
+      --navy: #12314b;
+      --teal: #075d59;
+      --muted: #435b69;
+      --line: #c7d7db;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; line-height: 1.5; }
+    main { width: min(100% - 2rem, 43rem); margin: clamp(1rem, 5vw, 3rem) auto; }
+
+    .hero {
+      padding: clamp(1.25rem, 5vw, 2.5rem);
+      border-radius: 1.4rem 1.4rem 0 0;
+      background: linear-gradient(135deg, #102b49, #105b61);
+      color: white;
+    }
+
+    h1, h2 { font-family: Georgia, serif; line-height: 1.12; margin: 0; }
+    h1 { font-size: clamp(2rem, 7vw, 3.4rem); }
+    h2 { font-size: clamp(1.55rem, 5vw, 2rem); }
+    p { margin: 0.65rem 0 0; }
+    .hero p { color: #e1f4f3; }
+
+    .sheet {
+      padding: clamp(1rem, 4vw, 2rem);
+      background: white;
+      border: 1px solid var(--line);
+      border-top: 0;
+      border-radius: 0 0 1.4rem 1.4rem;
+      box-shadow: 0 16px 35px #122d4611;
+    }
+
+    label { font-weight: 650; }
+
+    .actions, .add-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: .65rem;
+    }
+
+    .add-row { margin-top: .35rem; }
+
+    input[type="text"], button {
+      min-height: 2.75rem;
+      font: inherit;
+      border-radius: .55rem;
+    }
+
+    input[type="text"] {
+      color: var(--navy);
+      background: #fff;
+      border: 1px solid #809aa4;
+      padding: .55rem .75rem;
+      min-width: 0;
+    }
+
+    .add-row input { flex: 1 1 12rem; }
+
+    button {
+      border: 1px solid transparent;
+      background: var(--teal);
+      color: white;
+      padding: .48rem .85rem;
+      font-weight: 650;
+      cursor: pointer;
+    }
+
+    button:hover { background: #084747; }
+
+    .secondary {
+      border-color: #809aa4;
+      color: var(--navy);
+      background: white;
+    }
+
+    .secondary:hover { background: #edf5f6; }
+    :focus-visible { outline: 3px solid #a44316; outline-offset: 3px; }
+    .summary { margin-top: 1.25rem; font-weight: 700; color: var(--teal); }
+    .items { list-style: none; padding: 0; margin: .55rem 0 1rem; }
+
+    .item {
+      display: flex;
+      align-items: center;
+      gap: .5rem;
+      border-bottom: 1px solid #dce6e9;
+      padding: .2rem 0;
+    }
+
+    .item label {
+      display: flex;
+      align-items: center;
+      gap: .7rem;
+      flex: 1;
+      min-width: 0;
+      min-height: 2.75rem;
+      padding: .4rem 0;
+      overflow-wrap: anywhere;
+      cursor: pointer;
+    }
+
+    input[type="checkbox"] {
+      flex: none;
+      margin: 0;
+      width: 1.2rem;
+      height: 1.2rem;
+      accent-color: var(--teal);
+    }
+
+    input:checked + span { color: var(--muted); text-decoration: line-through; }
+    .remove { background: white; color: #842e36; padding-inline: .5rem; }
+    .remove:hover { background: #fff0f1; }
+    .muted { color: var(--muted); }
+    #storage-notice, .problem { color: #842e36; }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      padding: 0;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    dialog {
+      width: min(100% - 2rem, 34rem);
+      max-height: calc(100% - 2rem);
+      padding: clamp(1rem, 4vw, 1.65rem);
+      border: 1px solid var(--line);
+      border-radius: 1rem;
+      color: inherit;
+    }
+
+    dialog::backdrop { background: #132b41b8; }
+    dialog .actions { margin-top: 1rem; }
+
+    .preview-items {
+      max-height: 35vh;
+      padding: .7rem .7rem .7rem 2rem;
+      overflow: auto;
+      overflow-wrap: anywhere;
+      background: #eef6f6;
+      border-radius: .55rem;
+    }
+
+    .preview-items li { margin: .25rem 0; }
+    .preview-items bdi { white-space: pre-wrap; }
+    .qr-slot { text-align: center; }
+
+    .qr-slot svg {
+      display: block;
+      width: min(100%, 360px);
+      height: auto;
+      margin: .75rem auto;
+      background: white;
+      shape-rendering: crispEdges;
+    }
+
+    .share-field { display: block; width: 100%; margin-top: .3rem; }
+
+    @media (max-width: 23rem) {
+      .add-row > *, .actions > * { width: 100%; }
+      .add-row input { flex-basis: 100%; }
+    }
+  </style>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"
+    integrity="sha384-mZT2gIty7ZDdOGkxfP6joZcYdMW1Jvj9dRlfpTmaJAKKXTqzygtB22k7FLe+KZC1"
+    crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+</head>
+
+<body>
+  <main>
+    <header class="hero">
+      <h1>Disney Packing List</h1>
+      <p>Check off what you’ve packed for your trip.</p>
+    </header>
+
+    <div class="sheet">
+      <form id="add-form">
+        <label for="item-text">Add an item</label>
+        <div class="add-row">
+          <input type="text" id="item-text" name="item"
+            placeholder="e.g. Rain poncho" autocomplete="off" required>
+          <button type="submit">Add item</button>
+        </div>
+      </form>
+
+      <h2 class="sr-only" id="list-heading">Packing checklist</h2>
+      <p class="summary" id="summary"></p>
+      <p id="empty-message" class="muted" hidden>
+        Your list is empty. Add an item to get started.
+      </p>
+      <ul class="items" id="items" aria-labelledby="list-heading"></ul>
+
+      <button class="secondary" type="button" id="send">Send to my phone</button>
+      <p class="muted" id="privacy">Your list is saved in this browser.</p>
+      <p id="storage-notice" role="status"></p>
+      <p id="link-notice" class="problem" role="status"></p>
+      <span id="announcement" class="sr-only" role="status" aria-atomic="true"></span>
+    </div>
+  </main>
+
+  <dialog id="share-dialog" aria-labelledby="share-title" aria-describedby="share-message">
+    <h2 id="share-title">Send to my phone</h2>
+    <p id="share-message"></p>
+    <div class="qr-slot" id="qr-slot"></div>
+
+    <div id="share-link" hidden>
+      <label for="share-url">Transfer link</label>
+      <input class="share-field" type="text" id="share-url" readonly>
+    </div>
+
+    <form method="dialog" class="actions">
+      <button type="button" class="secondary" id="copy">Copy link</button>
+      <button value="close" autofocus>Close</button>
+    </form>
+    <p id="copy-status" role="status"></p>
+  </dialog>
+
+  <dialog id="import-dialog" aria-labelledby="import-title" aria-describedby="import-description">
+    <h2 id="import-title">Add this packing list?</h2>
+    <p id="import-description">
+      Review the shared items below. Add them to the end of your packing list or skip them.
+    </p>
+    <ul id="preview-items" class="preview-items"
+      aria-label="Items from the shared link" tabindex="0"></ul>
+    <form method="dialog" class="actions">
+      <button value="skip" class="secondary" autofocus>Skip</button>
+      <button value="add" id="import-add">Add items</button>
+    </form>
+  </dialog>
+
+  <script>
+    'use strict';
+
+    // v1.0 - Initial build.
+    // EDITABLE STARTING ITEMS: Change these labels to customize a new packing list.
+    // These examples appear only when this browser has no saved list.
+    const STARTING_ITEMS = [
+      'MagicBands',
+      'Mickey ears',
+      'Portable phone charger',
+      'Refillable water bottles',
+      'Sunscreen',
+      'Comfortable walking shoes'
+    ];
+
+    // Keep the storage key and transfer limits in one place. The length bound
+    // limits how much incoming data the browser will try to decode.
+    const STORAGE_KEY = 'disney-packing-list.v1';
+    const TRANSFER_PREFIX = '#packing-v1=';
+    const MAX_ITEM_LENGTH = 160;
+    const MAX_TRANSFER_LENGTH = 2400;
+
+    // Look up the controls so each event handler can refer to its real DOM node.
+    const byId = (id) => document.getElementById(id);
+    const addForm = byId('add-form');
+    const itemInput = byId('item-text');
+    const list = byId('items');
+    const sendButton = byId('send');
+    const shareDialog = byId('share-dialog');
+    const shareInput = byId('share-url');
+    const copyButton = byId('copy');
+    const importDialog = byId('import-dialog');
+    let pendingImport = null;
+    itemInput.maxLength = MAX_ITEM_LENGTH;
+
+    // Each record contains an item name and a true-or-false packed state.
+    // Validate the entire list before using anything from a link or saved data.
+    function isPackingList(value) {
+      return Array.isArray(value) && value.every((item) =>
+        Array.isArray(item) && item.length === 2 &&
+        typeof item[0] === 'string' && item[0].trim().length > 0 &&
+        item[0].length <= MAX_ITEM_LENGTH && typeof item[1] === 'boolean'
+      );
+    }
+
+    // If storage is blocked or full, show a message and keep the list usable
+    // in this tab. Changes can still be shared through the QR feature.
+    function showStorageNotice() {
+      byId('privacy').hidden = true;
+      byId('storage-notice').textContent =
+        'Browser storage is unavailable. Changes may be lost when you leave this page.';
+    }
+
+    function readSavedList() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved !== null) {
+          const records = JSON.parse(saved);
+          if (isPackingList(records)) return records;
+        }
+      } catch {
+        showStorageNotice();
+      }
+      return STARTING_ITEMS.map((label) => [label, false]);
+    }
+
+    function saveList() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+        byId('privacy').hidden = false;
+        byId('storage-notice').textContent = '';
+      } catch {
+        showStorageNotice();
+      }
+    }
+
+    let items = readSavedList();
+
+    // Update the packed count and announce user actions for screen readers
+    // without moving the user's keyboard focus.
+    function updateSummary(message = '') {
+      const packed = items.filter((item) => item[1]).length;
+      const summary = packed + ' of ' + items.length + ' packed';
+      byId('summary').textContent = summary;
+      byId('empty-message').hidden = items.length > 0;
+      if (message) byId('announcement').textContent = message + ' ' + summary + '.';
+    }
+
+    // Make one row with a native checkbox and a Remove button. Assign the
+    // item name using textContent so HTML-looking names display as text.
+    function makeRow(item) {
+      const row = document.createElement('li');
+      row.className = 'item';
+
+      const label = document.createElement('label');
+      const checkbox = document.createElement('input');
+      checkbox.type = 'checkbox';
+      checkbox.checked = item[1];
+
+      const name = document.createElement('span');
+      name.dir = 'auto';
+      name.textContent = item[0];
+      label.append(checkbox, name);
+
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'remove';
+      remove.textContent = 'Remove';
+      remove.setAttribute('aria-label', 'Remove ' + item[0]);
+      row.append(label, remove);
+
+      // Save immediately when an item is packed or unpacked.
+      checkbox.addEventListener('change', () => {
+        item[1] = checkbox.checked;
+        saveList();
+        updateSummary(checkbox.checked ? 'Item packed.' : 'Item marked unpacked.');
+      });
+
+      // Remove the record and return keyboard focus to a nearby control.
+      remove.addEventListener('click', () => {
+        const neighbor = row.nextElementSibling || row.previousElementSibling;
+        items.splice(items.indexOf(item), 1);
+        row.remove();
+        saveList();
+        updateSummary('Item removed.');
+        (neighbor ? neighbor.querySelector('button') : itemInput).focus();
+      });
+
+      return row;
+    }
+
+    // Pressing Enter or selecting Add item submits the form. Keep focus in
+    // the text field so the user can add several items in succession.
+    addForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const name = itemInput.value.trim();
+      if (!name) {
+        itemInput.value = '';
+        itemInput.reportValidity();
+        itemInput.focus();
+        return;
+      }
+
+      const item = [name, false];
+      items.push(item);
+      list.append(makeRow(item));
+      saveList();
+      updateSummary('Item added.');
+      addForm.reset();
+      itemInput.focus();
+    });
+
+    // Convert the list to JSON, then UTF-8 bytes, then URL-safe Base64.
+    // This preserves accented letters, emoji, punctuation, and checked states.
+    function encodeList(records) {
+      const bytes = new TextEncoder().encode(JSON.stringify(records));
+      if (bytes.length > MAX_TRANSFER_LENGTH) return null;
+      const binary = Array.from(bytes, (byte) => String.fromCharCode(byte)).join('');
+      return btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+    }
+
+    // Reverse the encoding. Ignore oversized fragments, invalid Base64,
+    // unreadable UTF-8, invalid JSON, and records that fail validation.
+    function decodeList(fragment) {
+      if (fragment.length > MAX_TRANSFER_LENGTH) return null;
+      const payload = fragment.slice(TRANSFER_PREFIX.length);
+      if (!/^[A-Za-z0-9_-]+$/.test(payload)) return null;
+
+      try {
+        const binary = atob(payload.replaceAll('-', '+').replaceAll('_', '/'));
+        const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
+        const records = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+        return isPackingList(records) ? records : null;
+      } catch {
+        return null;
+      }
+    }
+
+    // Ask the QR library to create a matrix of black and white squares.
+    // Draw the matrix as SVG with four blank squares of border on each side.
+    function drawQR(url) {
+      const code = window.qrcode(0, 'M');
+      code.addData(url, 'Byte');
+      code.make();
+
+      const ns = 'http://www.w3.org/2000/svg';
+      const svg = document.createElementNS(ns, 'svg');
+      const modules = code.getModuleCount();
+      svg.setAttribute('viewBox', '0 0 ' + (modules + 8) + ' ' + (modules + 8));
+      svg.setAttribute('role', 'img');
+      svg.setAttribute(
+        'aria-label',
+        'Packing list transfer QR code. The same link is available below.'
+      );
+
+      const path = document.createElementNS(ns, 'path');
+      const squares = [];
+      for (let row = 0; row < modules; row += 1) {
+        for (let column = 0; column < modules; column += 1) {
+          if (code.isDark(row, column)) {
+            squares.push('M' + (column + 4) + ' ' + (row + 4) + 'h1v1h-1z');
+          }
+        }
+      }
+
+      path.setAttribute('d', squares.join(''));
+      svg.append(path);
+      byId('qr-slot').append(svg);
+    }
+
+    // Create a fresh link using the current checklist. The list goes after
+    // the #, in a URL fragment that stays in the browser when it requests the page.
+    sendButton.addEventListener('click', () => {
+      const message = byId('share-message');
+      const shareLink = byId('share-link');
+      byId('qr-slot').replaceChildren();
+      byId('copy-status').textContent = '';
+      shareInput.value = '';
+      shareLink.hidden = true;
+      copyButton.hidden = true;
+
+      const url = new URL(location.href);
+      const payload = encodeList(items);
+      if (!['https:', 'http:'].includes(url.protocol)) {
+        message.textContent =
+          'Open this page at a web address your phone can reach to create a transfer QR code.';
+      } else if (payload === null || TRANSFER_PREFIX.length + payload.length > MAX_TRANSFER_LENGTH) {
+        message.textContent =
+          'This list is too long to fit in a QR code. Remove a few items and try again.';
+      } else {
+        url.search = '';
+        url.hash = TRANSFER_PREFIX + payload;
+        const link = url.href;
+
+        // The largest level-M QR symbol holds 2,331 bytes in byte mode.
+        // Count the complete ASCII URL, including the address and the list.
+        if (link.length > 2331) {
+          message.textContent =
+            'This list is too long to fit in a QR code. Remove a few items and try again.';
+        } else {
+          message.textContent =
+            'Scan with your phone’s camera. Anyone with this code or link can read the list.';
+          shareInput.value = link;
+          shareLink.hidden = false;
+          copyButton.hidden = false;
+
+          try {
+            drawQR(link);
+          } catch {
+            message.textContent =
+              'The QR code could not be generated. You can still copy and send the transfer link.';
+          }
+        }
+      }
+
+      shareDialog.showModal();
+    });
+
+    // Copy the link when clipboard access is available. Otherwise, select
+    // the link so the user can copy it with their browser or keyboard.
+    copyButton.addEventListener('click', async () => {
+      const status = byId('copy-status');
+      try {
+        await navigator.clipboard.writeText(shareInput.value);
+        status.textContent = 'Link copied.';
+      } catch {
+        shareInput.focus();
+        shareInput.select();
+        status.textContent = 'Link selected. Use your device’s copy command.';
+      }
+    });
+
+    shareDialog.addEventListener('close', () => sendButton.focus());
+
+    // Check for a packing list when the page loads or the fragment changes.
+    // Clear the handled fragment so refreshing will not offer the same import.
+    function reviewIncomingLink() {
+      const fragment = location.hash;
+      if (!fragment.startsWith(TRANSFER_PREFIX)) return;
+
+      const incoming = decodeList(fragment);
+      const cleanAddress = new URL(location.href);
+      cleanAddress.hash = '';
+
+      try {
+        history.replaceState(history.state, '', cleanAddress);
+      } catch {
+        // The import can continue if this browser blocks address-bar changes.
+      }
+
+      const notice = byId('link-notice');
+      notice.textContent = '';
+
+      if (incoming === null) {
+        notice.textContent = 'This link does not contain a valid packing list.';
+        return;
+      }
+
+      if (incoming.length === 0) {
+        notice.textContent = 'The shared packing list is empty.';
+        return;
+      }
+
+      // Build the preview with plain text and show each item's packed state.
+      // Keep the incoming records separate until the user chooses Add.
+      const preview = byId('preview-items');
+      preview.replaceChildren();
+
+      for (const [name, packed] of incoming) {
+        const entry = document.createElement('li');
+        const text = document.createElement('bdi');
+        text.textContent = name;
+        entry.append(text, packed ? ' (packed)' : ' (unpacked)');
+        preview.append(entry);
+      }
+
+      pendingImport = incoming;
+      byId('import-add').textContent =
+        'Add ' + incoming.length + (incoming.length === 1 ? ' item' : ' items');
+
+      if (shareDialog.open) shareDialog.close();
+      importDialog.returnValue = '';
+      if (!importDialog.open) importDialog.showModal();
+    }
+
+    // Append the shared items only when the user chooses Add. Skip and Escape
+    // discard the preview. After closing, return focus to the add-item field.
+    importDialog.addEventListener('close', () => {
+      if (importDialog.returnValue === 'add' && pendingImport) {
+        const count = pendingImport.length;
+        for (const item of pendingImport) {
+          items.push(item);
+          list.append(makeRow(item));
+        }
+        saveList();
+        updateSummary(count === 1 ? 'One shared item added.' : count + ' shared items added.');
+      }
+
+      pendingImport = null;
+      itemInput.focus();
+    });
+
+    // Display the saved checklist before reviewing any incoming link.
+    list.replaceChildren(...items.map(makeRow));
+    updateSummary();
+    window.addEventListener('hashchange', reviewIncomingLink);
+    reviewIncomingLink();
+  </script>
+</body>
+</html>
