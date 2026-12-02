@@ -1,0 +1,332 @@
+<!doctype html>
+<!-- v1.0 - Initial build. External libraries: none. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Web Coding Basics</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      color: #172a26;
+      background: #edf3ef;
+      --ink: #172a26;
+      --muted: #4a6059;
+      --green: #166046;
+      --line: #a7b9b1;
+      --focus: #6b38a0;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-block-size: 100vh;
+      padding: clamp(1.25rem, 6vw, 4.5rem) 1rem 2rem;
+      background: radial-gradient(ellipse at top, #d3e9df, transparent 65%);
+    }
+
+    main { max-inline-size: 42rem; margin-inline: auto; }
+
+    header { margin-block-end: 1.5rem; }
+
+    h1, h2, p { margin: 0; }
+
+    h1 {
+      font-size: clamp(2rem, 8vw, 3.5rem);
+      line-height: 1.06;
+      letter-spacing: -.045em;
+    }
+
+    h2 {
+      font-size: clamp(1.3rem, 4.5vw, 1.65rem);
+      line-height: 1.35;
+      letter-spacing: -.02em;
+    }
+
+    header p { margin-block-start: .65rem; color: var(--muted); }
+
+    .card {
+      padding: clamp(1rem, 5vw, 2rem);
+      background: #fff;
+      border: 1px solid #c4d5ce;
+      border-radius: 1.25rem;
+      box-shadow: 0 .85rem 2rem #183b2720;
+    }
+
+    .progress-label {
+      margin-block-end: .55rem;
+      font-size: .9rem;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    .progress-track {
+      block-size: .4rem;
+      background: #e5eee9;
+      border-radius: 1rem;
+      overflow: hidden;
+      margin-block-end: 1.5rem;
+    }
+
+    .progress-fill { block-size: 100%; background: var(--green); }
+
+    .answers {
+      display: grid;
+      gap: .65rem;
+      list-style: none;
+      margin: 1.25rem 0 0;
+      padding: 0;
+    }
+
+    button {
+      min-block-size: 2.85rem;
+      padding: .65rem .9rem;
+      font: inherit;
+      font-weight: 650;
+      border: 1px solid transparent;
+      border-radius: .65rem;
+      cursor: pointer;
+    }
+
+    button:focus-visible, h2:focus {
+      outline: .18rem solid var(--focus);
+      outline-offset: .2rem;
+    }
+
+    .answer {
+      display: flex;
+      inline-size: 100%;
+      align-items: center;
+      gap: .75rem;
+      text-align: start;
+      overflow-wrap: anywhere;
+      background: #f8fbf9;
+      color: var(--ink);
+      border-color: var(--line);
+    }
+
+    .answer:hover:not([aria-disabled="true"]) { background: #e6f3ec; }
+    .answer[aria-disabled="true"] { cursor: default; }
+    .answer[data-result="correct"] { background: #dcf3e6; border-color: #237c52; }
+    .answer[data-result="incorrect"] { background: #fbe6de; border-color: #a53b29; }
+
+    .letter {
+      flex: none;
+      inline-size: 1.8rem;
+      padding-block: .15rem;
+      text-align: center;
+      background: #dceae3;
+      border-radius: .35rem;
+      font-size: .85rem;
+    }
+
+    .feedback {
+      margin-block-start: 1rem;
+      line-height: 1.5;
+      font-weight: 650;
+      overflow-wrap: anywhere;
+    }
+
+    .feedback:empty { margin: 0; }
+    .feedback[data-result="correct"] { color: #125a39; }
+    .feedback[data-result="incorrect"] { color: #882f20; }
+
+    .primary {
+      margin-block-start: 1rem;
+      background: var(--green);
+      color: #fff;
+    }
+
+    .primary:hover { background: #104b37; }
+
+    .score {
+      margin-block-start: .65rem;
+      font-size: clamp(2rem, 9vw, 3.25rem);
+      font-weight: 750;
+      color: var(--green);
+    }
+
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Web Coding Basics</h1>
+      <p>Test what you know about HTML, CSS, and JavaScript.</p>
+    </header>
+
+    <section class="card" id="quiz" aria-labelledby="question" hidden>
+      <p class="progress-label" id="progress-label"></p>
+      <div class="progress-track" aria-hidden="true">
+        <div class="progress-fill" id="progress-fill"></div>
+      </div>
+      <h2 id="question" tabindex="-1" aria-describedby="progress-label"></h2>
+      <ul class="answers" id="answers" role="list"></ul>
+      <p class="feedback" id="feedback" role="status" aria-atomic="true"></p>
+      <button class="primary" id="next" type="button" hidden>Next question</button>
+    </section>
+
+    <section class="card" id="results" aria-labelledby="results-title" hidden>
+      <h2 id="results-title" tabindex="-1" aria-describedby="score">Quiz complete</h2>
+      <p class="score" id="score"></p>
+      <button class="primary" id="replay" type="button">Play again</button>
+    </section>
+
+    <noscript><p>Enable JavaScript in your browser to play this quiz.</p></noscript>
+  </main>
+
+  <script>
+    // v1.0 - Initial build. Keep the quiz content together so it is easy to edit.
+    const questions = [
+      {
+        prompt: "Which language gives a webpage its structure, such as headings, paragraphs, and links?",
+        correct: "HTML",
+        wrong: ["CSS", "JavaScript", "JSON"]
+      },
+      {
+        prompt: "Which CSS property changes the color of the text in a paragraph?",
+        correct: "color",
+        wrong: ["background-color", "border-color", "text-decoration-color"]
+      },
+      {
+        prompt: "Which JavaScript event should a button listen for to respond when someone clicks it or activates it with the keyboard?",
+        correct: "click",
+        wrong: ["mousedown", "keydown", "focus"]
+      },
+      {
+        prompt: "Which HTML element provides a drawing area for a game like Firework Night?",
+        correct: "<canvas>",
+        wrong: ["<video>", "<picture>", "<figure>"]
+      },
+      {
+        prompt: "Which JavaScript function schedules the next frame of an animation before the browser repaints?",
+        correct: "requestAnimationFrame()",
+        wrong: ["setTimeout()", "setInterval()", "queueMicrotask()"]
+      }
+    ];
+
+    // Find the page elements once. The three variables below remember the current
+    // question, the number of correct answers, and whether this question is locked.
+    const quiz = document.querySelector("#quiz");
+    const question = document.querySelector("#question");
+    const progressLabel = document.querySelector("#progress-label");
+    const progressFill = document.querySelector("#progress-fill");
+    const answers = document.querySelector("#answers");
+    const feedback = document.querySelector("#feedback");
+    const next = document.querySelector("#next");
+    const results = document.querySelector("#results");
+    const resultsTitle = document.querySelector("#results-title");
+    const score = document.querySelector("#score");
+    const replay = document.querySelector("#replay");
+
+    let questionIndex = 0;
+    let correctCount = 0;
+    let answered = false;
+
+    // Shuffle a fresh copy of the choices. Starting at the end, swap each item
+    // with a randomly chosen item at or before it. The saved question stays intact.
+    function shuffleChoices(choices) {
+      const shuffled = [...choices];
+      for (let index = shuffled.length - 1; index > 0; index -= 1) {
+        const randomIndex = Math.floor(Math.random() * (index + 1));
+        [shuffled[index], shuffled[randomIndex]] = [shuffled[randomIndex], shuffled[index]];
+      }
+      return shuffled;
+    }
+
+    // Draw just the current question and clear the last question's feedback.
+    // Real buttons provide pointer, touch, Enter, and Space activation. Use textContent
+    // for every answer so a choice like <canvas> appears as text on the button.
+    function showQuestion(moveFocus = false) {
+      const current = questions[questionIndex];
+      const position = questionIndex + 1;
+      answered = false;
+      quiz.hidden = false;
+      results.hidden = true;
+      progressLabel.textContent = `Question ${position} of ${questions.length}`;
+      progressFill.style.width = `${position / questions.length * 100}%`;
+      question.textContent = current.prompt;
+      feedback.textContent = "";
+      delete feedback.dataset.result;
+      next.hidden = true;
+      next.textContent = position === questions.length ? "See score" : "Next question";
+      answers.replaceChildren();
+
+      const choices = shuffleChoices([current.correct, ...current.wrong]);
+      choices.forEach((choice, index) => {
+        const item = document.createElement("li");
+        const button = document.createElement("button");
+        const letter = document.createElement("span");
+        const label = document.createElement("span");
+
+        button.type = "button";
+        button.className = "answer";
+        button.dataset.correct = String(choice === current.correct);
+        letter.className = "letter";
+        letter.setAttribute("aria-hidden", "true");
+        letter.textContent = String.fromCharCode(65 + index);
+        label.textContent = choice;
+
+        button.append(letter, label);
+        button.addEventListener("click", () => checkAnswer(button, current.correct));
+        item.append(button);
+        answers.append(item);
+      });
+
+      // After advancing or replaying, return keyboard focus to the new question.
+      // On the initial load, let the reader start at the top of the page.
+      if (moveFocus) question.focus();
+    }
+
+    // Accept only the first choice. Keep the chosen button available to focus
+    // so the reader can hear the feedback and then Tab straight to the next action.
+    // The status text announces the outcome, including the correct choice if missed.
+    function checkAnswer(chosen, correctAnswer) {
+      if (answered) return;
+      answered = true;
+      const isCorrect = chosen.dataset.correct === "true";
+      if (isCorrect) correctCount += 1;
+
+      answers.querySelectorAll("button").forEach((button) => {
+        button.setAttribute("aria-disabled", "true");
+        if (button !== chosen) button.tabIndex = -1;
+        if (button.dataset.correct === "true") button.dataset.result = "correct";
+      });
+
+      if (!isCorrect) chosen.dataset.result = "incorrect";
+      feedback.dataset.result = isCorrect ? "correct" : "incorrect";
+      feedback.textContent = isCorrect ? "Correct!" : `Incorrect. The correct answer is ${correctAnswer}.`;
+      next.hidden = false;
+    }
+
+    // Advance after the player has had time to read the feedback. On the final
+    // question, replace the quiz with the score and focus the results heading.
+    next.addEventListener("click", () => {
+      if (!answered) return;
+      if (questionIndex + 1 < questions.length) {
+        questionIndex += 1;
+        showQuestion(true);
+        return;
+      }
+
+      score.textContent = `${correctCount} out of ${questions.length}`;
+      results.hidden = false;
+      quiz.hidden = true;
+      resultsTitle.focus();
+    });
+
+    // Clear the score and return to the first question. Drawing each question
+    // again also gives its answer choices a fresh shuffle.
+    replay.addEventListener("click", () => {
+      questionIndex = 0;
+      correctCount = 0;
+      showQuestion(true);
+    });
+
+    showQuestion();
+  </script>
+</body>
+</html>
