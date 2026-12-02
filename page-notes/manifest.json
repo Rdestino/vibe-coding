@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "Page Reading Panel",
+  "version": "1.0.0",
+  "description": "Count page words, links and images, and keep a note for each web address.",
+  "minimum_chrome_version": "116",
+  "permissions": ["sidePanel", "activeTab", "scripting"],
+  "action": {
+    "default_title": "Count this page"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "side_panel": {
+    "default_path": "panel.html"
+  }
+}
