@@ -1,0 +1,479 @@
+<!doctype html>
+<!-- Corner Trio v1.0 - Initial build. Libraries: none. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Corner Trio</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #281b32;
+      --muted: #614f69;
+      --paper: #fffaf5;
+      --tile: #fffdf9;
+      --edge: #ded0df;
+      --plum: #5d2c66;
+      --orange: #b54b25;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: clamp(1rem, 5vw, 4rem) clamp(.8rem, 3vw, 2rem);
+      background: #f5edf5;
+      color: var(--ink);
+      font: 1rem/1.55 system-ui, sans-serif;
+    }
+    main { max-width: 59rem; margin: auto; }
+    h1, h2, p { margin: 0; }
+    h1 {
+      font: 700 clamp(3rem, 9vw, 5.6rem)/1 Georgia, serif;
+      letter-spacing: -.055em;
+    }
+    h2 { font: 700 1.55rem/1.15 Georgia, serif; }
+    .intro { color: var(--muted); margin: .6rem 0 1.5rem; }
+    .layout { display: grid; gap: 1rem; align-items: start; }
+    .panel {
+      background: var(--paper);
+      border: 1px solid var(--edge);
+      border-radius: 1.3rem;
+      padding: clamp(.85rem, 3vw, 1.5rem);
+    }
+    .controls { display: flex; flex-wrap: wrap; align-items: end; gap: .65rem; }
+    .mode { flex: 1 1 11rem; }
+    label { display: block; margin-bottom: .25rem; font-weight: 700; }
+    button, select { font: inherit; min-height: 44px; }
+    select {
+      width: 100%;
+      padding: .45rem .55rem;
+      background: var(--tile);
+      border: 1px solid #8f7895;
+      border-radius: .55rem;
+      color: var(--ink);
+    }
+    button { cursor: pointer; }
+    #new-game {
+      background: var(--plum);
+      color: white;
+      border: 1px solid var(--plum);
+      border-radius: .55rem;
+      padding: .45rem 1rem;
+      font-weight: 700;
+    }
+    :is(button, select):focus-visible { outline: 3px solid #172a69; outline-offset: 3px; }
+    .status {
+      margin: 1rem 0 .75rem;
+      padding: .65rem .85rem;
+      background: #eee1f1;
+      border-radius: .55rem;
+      font-weight: 700;
+    }
+    .board {
+      display: grid;
+      gap: .5rem;
+      max-width: 25rem;
+      margin: auto;
+      padding: .6rem;
+      background: #e7d9ea;
+      border: 1px solid #d7c0dc;
+      border-radius: 1rem;
+    }
+    .board-row {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: .5rem;
+    }
+    .cell {
+      display: grid;
+      place-items: center;
+      width: 100%;
+      aspect-ratio: 1;
+      padding: 0;
+      border: 2px solid transparent;
+      border-radius: .65rem;
+      background: var(--tile);
+    }
+    .cell[aria-disabled="true"] { cursor: default; }
+    @media (hover: hover) {
+      .cell[aria-disabled="false"]:hover { background: #f3e7f5; border-color: #9e76a7; }
+    }
+    .cell.win { background: #fcf0d2; border-color: #6e4b0c; }
+    .piece {
+      display: inline-block;
+      flex: none;
+      width: 1rem;
+      aspect-ratio: 1;
+      background: var(--plum);
+      border-radius: 50%;
+    }
+    .piece[hidden] { display: none; }
+    .piece.diamond {
+      background: var(--orange);
+      border-radius: 0;
+      transform: scale(.82) rotate(45deg);
+    }
+    .cell .piece { width: 47%; }
+    .legend { display: flex; flex-wrap: wrap; gap: .45rem 1rem; margin-top: .9rem; }
+    .legend span { display: inline-flex; align-items: center; gap: .45rem; font-weight: 650; }
+    .hint, #storage-note { color: var(--muted); font-size: .9rem; margin-top: .55rem; }
+    .sidebar { display: grid; gap: 1rem; }
+    .rules { margin-top: .65rem; }
+    .score {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: .4rem;
+      margin: .75rem 0 0;
+    }
+    .score div {
+      background: #f0e5f1;
+      border-radius: .55rem;
+      padding: .55rem .2rem;
+      text-align: center;
+    }
+    .score dt { color: var(--muted); font-size: .8rem; font-weight: 700; }
+    .score dd { margin: 0; font-size: 1.3rem; font-weight: 750; overflow-wrap: anywhere; }
+    @media (min-width: 48rem) {
+      .layout { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); }
+    }
+    @media (forced-colors: active) {
+      .piece, .piece.diamond { background: CanvasText; forced-color-adjust: none; }
+      .cell { border-color: ButtonText; }
+      .cell.win { border: 4px double Highlight; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Corner Trio</h1>
+      <p class="intro">Make an L with three matching pieces.</p>
+    </header>
+
+    <div class="layout">
+      <section class="panel" aria-label="Play Corner Trio">
+        <div class="controls">
+          <div class="mode">
+            <label for="mode">Opponent</label>
+            <select id="mode">
+              <option value="easy">Computer · Easy</option>
+              <option value="hard">Computer · Hard</option>
+              <option value="friend">Friend · Same screen</option>
+            </select>
+          </div>
+          <button id="new-game" type="button">New game</button>
+        </div>
+
+        <p class="status" id="status" role="status" aria-atomic="true"></p>
+        <div id="board" class="board" role="grid" aria-label="Corner Trio board"
+             aria-describedby="board-help"></div>
+
+        <div class="legend">
+          <span><i class="piece" aria-hidden="true"></i> Circles</span>
+          <span><i class="piece diamond" aria-hidden="true"></i> Diamonds</span>
+        </div>
+        <p class="hint" id="board-help">
+          Use the arrow keys to choose a spot and Enter to play, or click or tap a spot.
+          Changing the opponent starts a new game.
+        </p>
+      </section>
+
+      <div class="sidebar">
+        <section class="panel" aria-labelledby="rules-title">
+          <h2 id="rules-title">How to play</h2>
+          <p class="rules" id="rules"></p>
+        </section>
+
+        <section class="panel" aria-labelledby="score-title">
+          <h2 id="score-title">Score vs. computer</h2>
+          <dl class="score">
+            <div><dt>Wins</dt><dd id="wins">0</dd></div>
+            <div><dt>Losses</dt><dd id="losses">0</dd></div>
+            <div><dt>Draws</dt><dd id="draws">0</dd></div>
+          </dl>
+          <p class="hint">Totals include Easy and Hard.</p>
+          <p id="storage-note" hidden>Scores will last only while this page is open because browser storage is unavailable.</p>
+        </section>
+      </div>
+    </div>
+    <noscript><p>Enable JavaScript to play Corner Trio.</p></noscript>
+  </main>
+
+  <script>
+    // v1.0 - Initial build.
+    // EDITABLE CONTENT: The rules displayed in the sidebar.
+    const CONTENT = {
+      rules: "Start with an empty three-by-three board. One player uses circles and the other uses diamonds. Circles go first. On each turn, put one piece in any empty spot. Fill three corners of any small two-by-two square with your own pieces to win. Those three pieces form an L, and the fourth corner can be empty or occupied by either player. If the board fills up without an L, it’s a draw."
+    };
+
+    // Game settings and piece names. The computer always plays Diamonds.
+    const SIZE = 3;
+    const CIRCLE = "circle";
+    const DIAMOND = "diamond";
+    const COMPUTER_DELAY = 550;
+    const EASY_MISTAKE_CHANCE = 0.7;
+    const SCORE_KEY = "corner-trio.v1.score";
+    const SCORE_FIELDS = ["wins", "losses", "draws"];
+
+    // An L is any three of the four corners in one of the four 2×2 squares.
+    // Generate all 16 winning patterns once, then reuse them for play and search.
+    const winningPatterns = [];
+    for (let row = 0; row < SIZE - 1; row++) {
+      for (let col = 0; col < SIZE - 1; col++) {
+        const topLeft = row * SIZE + col;
+        const square = [topLeft, topLeft + 1, topLeft + SIZE, topLeft + SIZE + 1];
+        for (const omitted of square) {
+          winningPatterns.push(square.filter(index => index !== omitted));
+        }
+      }
+    }
+
+    // Keep the visible board controls and current game state separate.
+    // The same buttons stay in place so focus never disappears after a move.
+    const board = document.querySelector("#board");
+    const status = document.querySelector("#status");
+    const mode = document.querySelector("#mode");
+    const storageNote = document.querySelector("#storage-note");
+    const score = readScore();
+    const cells = [];
+    let positions;
+    let turn;
+    let result;
+    let focusedIndex = 0;
+    let computerTimer;
+
+    // A missing, blocked, or damaged save should still leave a playable game.
+    // Read only the three known counters and accept only whole, nonnegative values.
+    function readScore() {
+      const totals = { wins: 0, losses: 0, draws: 0 };
+      try {
+        const saved = JSON.parse(localStorage.getItem(SCORE_KEY));
+        for (const field of SCORE_FIELDS) {
+          const value = saved?.[field];
+          if (Number.isSafeInteger(value) && value >= 0) totals[field] = value;
+        }
+      } catch (error) {
+        // A malformed save starts at zero. Storage access errors affect persistence.
+        if (!(error instanceof SyntaxError)) storageNote.hidden = false;
+      }
+      return totals;
+    }
+
+    // Record only completed computer games, including a draw on a full board.
+    // In-memory totals still work if the browser blocks saving.
+    function recordResult() {
+      const field = result.winner === CIRCLE ? "wins" : result.winner === DIAMOND ? "losses" : "draws";
+      score[field]++;
+      for (const name of SCORE_FIELDS) document.getElementById(name).textContent = score[name];
+
+      try {
+        localStorage.setItem(SCORE_KEY, JSON.stringify(score));
+      } catch {
+        storageNote.hidden = false;
+      }
+    }
+
+    // Check for a win before checking for a draw, so an L on the last move counts.
+    // Return every winning cell so a move that completes two Ls highlights both.
+    function outcome(spots) {
+      const wins = winningPatterns.filter(([a, b, c]) => spots[a] && spots[a] === spots[b] && spots[b] === spots[c]);
+      if (wins.length) return { winner: spots[wins[0][0]], line: wins.flat() };
+      if (spots.every(Boolean)) return { winner: null, line: [] };
+      return null;
+    }
+
+    // Build a semantic grid with a real button in each cell. Each row and column
+    // is included in the button's label so keyboard users can locate the piece.
+    function buildBoard() {
+      for (let row = 0; row < SIZE; row++) {
+        const rowElement = document.createElement("div");
+        rowElement.className = "board-row";
+        rowElement.setAttribute("role", "row");
+
+        for (let col = 0; col < SIZE; col++) {
+          const index = row * SIZE + col;
+          const cell = document.createElement("div");
+          cell.setAttribute("role", "gridcell");
+
+          const button = document.createElement("button");
+          button.className = "cell";
+          button.type = "button";
+          button.tabIndex = -1;
+
+          const piece = document.createElement("span");
+          piece.className = "piece";
+          piece.hidden = true;
+          piece.setAttribute("aria-hidden", "true");
+          button.append(piece);
+
+          button.addEventListener("focus", () => setTabStop(index));
+          button.addEventListener("click", () => {
+            setTabStop(index);
+            play(index, false);
+          });
+          button.addEventListener("keydown", event => moveFocus(event, index));
+
+          cell.append(button);
+          rowElement.append(cell);
+          cells.push({ button, piece });
+        }
+
+        board.append(rowElement);
+      }
+    }
+
+    // Tab enters one board spot. Arrow keys move inside the board without
+    // scrolling the page or crossing an edge. Enter and Space activate the button.
+    function setTabStop(index) {
+      cells[focusedIndex].button.tabIndex = -1;
+      focusedIndex = index;
+      cells[index].button.tabIndex = 0;
+    }
+
+    function moveFocus(event, index) {
+      const arrows = {
+        ArrowUp: [-1, 0], ArrowDown: [1, 0],
+        ArrowLeft: [0, -1], ArrowRight: [0, 1]
+      };
+      if (!Object.hasOwn(arrows, event.key)) return;
+      event.preventDefault();
+
+      const [down, across] = arrows[event.key];
+      const row = Math.floor(index / SIZE) + down;
+      const col = index % SIZE + across;
+      if (row >= 0 && row < SIZE && col >= 0 && col < SIZE) {
+        cells[row * SIZE + col].button.focus();
+      }
+    }
+
+    // Describe the current spot and whether a move is possible. ARIA-disabled
+    // buttons remain focusable so players can still inspect every spot.
+    function render() {
+      const againstComputer = mode.value !== "friend";
+      const waiting = !result && againstComputer && turn === DIAMOND;
+
+      cells.forEach(({ button, piece }, index) => {
+        const mark = positions[index];
+        const winning = Boolean(result?.line.includes(index));
+        const contents = mark || "empty";
+        button.setAttribute("aria-label",
+          "Row " + (Math.floor(index / SIZE) + 1) + ", column " + (index % SIZE + 1) +
+          ", " + contents + (winning ? ", part of a winning L" : ""));
+        button.setAttribute("aria-disabled", String(Boolean(result || waiting || mark)));
+        button.classList.toggle("win", winning);
+        piece.hidden = !mark;
+        piece.classList.toggle("diamond", mark === DIAMOND);
+      });
+
+      // Announce turns and final results in place without moving keyboard focus.
+      let message;
+      if (result) {
+        if (!result.winner) {
+          message = "It's a draw.";
+        } else if (againstComputer) {
+          message = result.winner === CIRCLE
+            ? "You win! Circles made an L."
+            : "Computer wins! Diamonds made an L.";
+        } else {
+          message = result.winner === CIRCLE ? "Circles win!" : "Diamonds win!";
+        }
+      } else if (againstComputer) {
+        message = waiting ? "Computer's turn · Diamonds" : "Your turn · Circles";
+      } else {
+        message = turn === CIRCLE ? "Circles' turn" : "Diamonds' turn";
+      }
+      if (message !== status.textContent) status.textContent = message;
+    }
+
+    // Validate a move before touching the board. After a human move, render
+    // immediately and wait briefly so the player can see their piece land.
+    function play(index, fromComputer) {
+      const computerTurn = mode.value !== "friend" && turn === DIAMOND;
+      if (result || positions[index] || fromComputer !== computerTurn) return;
+
+      positions[index] = turn;
+      result = outcome(positions);
+      if (result && mode.value !== "friend") recordResult();
+      if (!result) turn = turn === CIRCLE ? DIAMOND : CIRCLE;
+      render();
+
+      if (!result && mode.value !== "friend" && turn === DIAMOND) {
+        computerTimer = setTimeout(() => play(computerMove(), true), COMPUTER_DELAY);
+      }
+    }
+
+    // List only empty spots. Both difficulties use this list, so the computer
+    // can never overwrite a piece.
+    function available(spots) {
+      const moves = [];
+      spots.forEach((mark, index) => {
+        if (!mark) moves.push(index);
+      });
+      return moves;
+    }
+
+    // Easy often picks a random legal move and sometimes makes the best move.
+    // Hard checks every possible reply and chooses the best guaranteed outcome.
+    function computerMove() {
+      const moves = available(positions);
+      if (mode.value === "easy" && Math.random() < EASY_MISTAKE_CHANCE) {
+        return moves[Math.floor(Math.random() * moves.length)];
+      }
+
+      // Search on a copy so considering a move never affects the live game.
+      const trial = positions.slice();
+      let bestMove = moves[0];
+      let bestScore = -Infinity;
+      for (const index of moves) {
+        trial[index] = DIAMOND;
+        const value = search(trial, CIRCLE, 1);
+        trial[index] = null;
+        if (value > bestScore) {
+          bestScore = value;
+          bestMove = index;
+        }
+      }
+      return bestMove;
+    }
+
+    // Minimax assumes each opponent plays their strongest available reply.
+    // A higher score favors Diamonds, a lower score favors Circles, and zero
+    // is a draw. The depth adjustment prefers faster wins and slower losses.
+    function search(trial, next, depth) {
+      const ending = outcome(trial);
+      if (ending) {
+        if (!ending.winner) return 0;
+        return ending.winner === DIAMOND ? 10 - depth : depth - 10;
+      }
+
+      const computer = next === DIAMOND;
+      let best = computer ? -Infinity : Infinity;
+      for (const index of available(trial)) {
+        trial[index] = next;
+        const value = search(trial, computer ? CIRCLE : DIAMOND, depth + 1);
+        trial[index] = null;
+        best = computer ? Math.max(best, value) : Math.min(best, value);
+      }
+      return best;
+    }
+
+    // Cancel a pending computer move when a round restarts or the mode switches.
+    // Leave focus on the control that started the new round.
+    function newGame() {
+      clearTimeout(computerTimer);
+      positions = Array(SIZE * SIZE).fill(null);
+      turn = CIRCLE;
+      result = null;
+      setTabStop(0);
+      render();
+    }
+
+    // Install the controls once, then show the saved totals and the empty board.
+    document.querySelector("#rules").textContent = CONTENT.rules;
+    for (const field of SCORE_FIELDS) document.getElementById(field).textContent = score[field];
+    buildBoard();
+    document.querySelector("#new-game").addEventListener("click", newGame);
+    mode.addEventListener("change", newGame);
+    newGame();
+  </script>
+</body>
+</html>
