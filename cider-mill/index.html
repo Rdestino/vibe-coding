@@ -1,0 +1,644 @@
+<!doctype html>
+<!-- v1.0 | Initial build. Libraries: none. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Donut Clicker</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #fff9ea;
+      --ink: #34241d;
+      --muted: #624b40;
+      --line: #dbc9b3;
+      --pink: #f9dbe0;
+      --red: #852940;
+      --green: #214f42;
+      --white: #fffdf7;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background: var(--paper);
+      font: 1rem/1.5 system-ui, sans-serif;
+    }
+    h1, h2, h3, p, dl, dd { margin: 0; }
+    h1, h2 { font-family: Georgia, serif; line-height: 1.05; }
+    h1 { font-size: clamp(2.55rem, 7vw, 5rem); letter-spacing: -.06em; }
+    h2 { font-size: clamp(1.8rem, 4vw, 2.5rem); letter-spacing: -.04em; }
+    button { font: inherit; color: inherit; cursor: pointer; }
+    button:focus-visible { outline: 3px solid var(--ink); outline-offset: 4px; }
+
+    .shell { width: min(70rem, calc(100% - 2rem)); margin-inline: auto; }
+    header {
+      background: var(--green);
+      color: var(--white);
+      border-bottom: .4rem solid #b6c7a6;
+      padding: clamp(1.3rem, 4vw, 2.8rem) 0;
+    }
+    header p { margin-top: .55rem; }
+    main { padding-block: clamp(1rem, 4vw, 2.5rem); }
+
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr);
+      gap: clamp(1rem, 3vw, 2rem);
+      align-items: start;
+    }
+    .counter, .shop { border: 1px solid var(--line); border-radius: 1.15rem; }
+    .counter {
+      padding: clamp(1rem, 4vw, 2rem);
+      text-align: center;
+      background: var(--pink);
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      margin: 1.3rem 0 .8rem;
+    }
+    .stats > div { padding: .3rem; min-width: 0; }
+    .stats > div + div { border-left: 1px solid #bc8994; }
+    dt { font-size: .84rem; font-weight: 700; color: var(--muted); }
+    dd {
+      font-family: Georgia, serif;
+      font-size: clamp(1.3rem, 3.5vw, 2rem);
+      font-weight: 700;
+      overflow-wrap: anywhere;
+    }
+
+    .action { position: relative; display: flex; justify-content: center; }
+    #make {
+      display: grid;
+      justify-items: center;
+      gap: .9rem;
+      padding: .85rem 1rem .6rem;
+      border: 0;
+      border-radius: 1rem;
+      background: transparent;
+      font-weight: 750;
+      width: min(100%, 17rem);
+    }
+    .donut {
+      position: relative;
+      display: block;
+      width: min(100%, 11rem);
+      aspect-ratio: 1;
+      border-radius: 50%;
+      background: radial-gradient(circle at 37% 32%, #ffadc5 5%, #ed739b 65%, #c84570 100%);
+      border: .48rem solid #bd7443;
+      box-shadow: 0 .42rem 0 #935031, 0 .8rem 1.2rem #85536a55, inset 0 .34rem .4rem #ffdee2;
+    }
+    .donut::before {
+      content: "";
+      position: absolute;
+      inset: 34%;
+      border-radius: 50%;
+      background: var(--pink);
+      box-shadow: inset 0 .38rem .28rem #a55d48, 0 .22rem 0 #ffb4ce;
+    }
+    .sprinkle {
+      position: absolute;
+      width: 11%;
+      height: 3.5%;
+      border-radius: 1rem;
+      background: var(--sprinkle, #fff5d4);
+      transform: rotate(var(--angle, 0deg));
+      box-shadow: 0 .08rem .08rem #813e5066;
+    }
+    .s1 { top: 17%; left: 33%; --angle: 24deg; }
+    .s2 { top: 26%; left: 65%; --angle: -34deg; --sprinkle: #2a6753; }
+    .s3 { top: 44%; left: 13%; --angle: -62deg; --sprinkle: #2a6753; }
+    .s4 { top: 63%; left: 76%; --angle: 45deg; }
+    .s5 { top: 77%; left: 34%; --angle: 22deg; --sprinkle: #692b50; }
+    .s6 { top: 82%; left: 58%; --angle: -27deg; --sprinkle: #fbd65f; }
+    .s7 { top: 60%; left: 21%; --angle: -25deg; --sprinkle: #fbd65f; }
+    .make-label {
+      background: var(--red);
+      color: #fff;
+      border-radius: 2rem;
+      padding: .62rem 1rem;
+    }
+    #make:hover .make-label { background: #681b31; }
+    .hint { color: var(--muted); font-size: .88rem; margin-top: .45rem; }
+    kbd { font: inherit; font-weight: 700; }
+
+    .plus {
+      position: absolute;
+      pointer-events: none;
+      left: 54%;
+      top: 12%;
+      color: #64132d;
+      background: var(--white);
+      border-radius: 2rem;
+      padding: .1rem .48rem;
+      font: bold 1.35rem/1.3 Georgia, serif;
+      animation: float .65s ease-out forwards;
+    }
+    @keyframes float { to { opacity: 0; transform: translateY(-2.6rem); } }
+    @media (prefers-reduced-motion: reduce) {
+      .plus { display: none; animation: none; }
+    }
+
+    .shop { background: var(--white); padding: clamp(1rem, 4vw, 2rem); }
+    .shop > p { margin-top: .45rem; color: var(--muted); }
+    .helpers { list-style: none; padding: 0; margin: 1rem 0 0; }
+    .helper {
+      display: grid;
+      grid-template-columns: 2.55rem minmax(0, 1fr) auto;
+      align-items: center;
+      gap: .75rem;
+      border-top: 1px solid var(--line);
+      padding: .85rem 0;
+    }
+    .helper:last-child { padding-bottom: 0; }
+    .helper-icon {
+      align-self: start;
+      text-align: center;
+      padding: .35rem 0;
+      border-radius: .6rem;
+      background: #f6ead3;
+    }
+    .helper h3 { font-size: 1rem; overflow-wrap: anywhere; }
+    .helper p { color: var(--muted); font-size: .85rem; }
+    .buy, .dialog-action {
+      border: 1px solid var(--green);
+      border-radius: .55rem;
+      padding: .5rem .65rem;
+      min-height: 2.75rem;
+    }
+    .buy { background: var(--green); color: #fff; min-width: 6rem; }
+    .buy[aria-disabled="true"] {
+      color: #514b42;
+      background: #f6efe4;
+      border-color: var(--line);
+      cursor: default;
+    }
+    .price { display: block; font-size: .79rem; }
+
+    .messages { margin-top: 1rem; }
+    .messages p:not(:empty) {
+      margin-top: .35rem;
+      padding: .55rem .8rem;
+      border-left: .25rem solid var(--green);
+      background: #eef3df;
+    }
+    footer { padding: 0 0 1.5rem; }
+    #reset {
+      padding: .6rem .8rem;
+      background: var(--white);
+      color: var(--red);
+      border: 1px solid var(--red);
+      border-radius: .55rem;
+      min-height: 2.75rem;
+    }
+    dialog {
+      max-width: min(25rem, calc(100% - 2rem));
+      border: 1px solid var(--line);
+      border-radius: 1rem;
+      padding: 1.5rem;
+      background: var(--white);
+      color: var(--ink);
+    }
+    dialog::backdrop { background: #251a14a6; }
+    dialog p { margin-block: .8rem 1.15rem; }
+    dialog form { display: flex; flex-wrap: wrap; gap: .5rem; }
+    .dialog-action { background: var(--white); }
+    #reset-next { background: var(--red); border-color: var(--red); color: #fff; }
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    @media (max-width: 46rem) {
+      .layout { grid-template-columns: minmax(0, 1fr); }
+    }
+    @media (max-width: 24rem) {
+      .helper { grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; }
+      .helper-icon { display: none; }
+      .buy { min-width: 0; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="shell">
+      <h1>Donut Clicker</h1>
+      <p>Bake donuts and spend them on helpers for your shop.</p>
+    </div>
+  </header>
+
+  <main class="shell">
+    <div class="layout">
+      <section class="counter" aria-labelledby="counter-heading">
+        <h2 id="counter-heading">Bakery counter</h2>
+        <dl class="stats">
+          <div><dt>Donuts on hand</dt><dd id="balance">0</dd></div>
+          <div><dt>Donuts per second</dt><dd id="rate">0</dd></div>
+        </dl>
+
+        <div class="action" id="action">
+          <button type="button" id="make"
+                  aria-describedby="keyboard-hint"
+                  aria-keyshortcuts="Space Enter">
+            <span class="donut" aria-hidden="true">
+              <span class="sprinkle s1"></span>
+              <span class="sprinkle s2"></span>
+              <span class="sprinkle s3"></span>
+              <span class="sprinkle s4"></span>
+              <span class="sprinkle s5"></span>
+              <span class="sprinkle s6"></span>
+              <span class="sprinkle s7"></span>
+            </span>
+            <span class="make-label">Make a donut</span>
+          </button>
+        </div>
+
+        <p class="hint" id="keyboard-hint">
+          Press <kbd>Space</kbd> or <kbd>Enter</kbd> to make one donut.
+        </p>
+      </section>
+
+      <section class="shop" aria-labelledby="shop-heading">
+        <h2 id="shop-heading">Helper shop</h2>
+        <p>Each helper bakes every second. Prices rise with each purchase.</p>
+        <ul class="helpers" id="helpers"></ul>
+      </section>
+    </div>
+
+    <div class="messages">
+      <p id="offline-message" role="status"></p>
+      <p id="storage-message" role="status"></p>
+    </div>
+    <p id="action-message" class="sr-only" role="status"></p>
+  </main>
+
+  <footer class="shell">
+    <button type="button" id="reset">Start over</button>
+  </footer>
+
+  <dialog id="reset-dialog" aria-labelledby="reset-heading" aria-describedby="reset-description">
+    <h2 id="reset-heading">Start over?</h2>
+    <p id="reset-description">Starting over will erase your donuts and helpers.</p>
+    <form method="dialog">
+      <button type="submit" class="dialog-action" value="cancel" id="reset-cancel" autofocus>
+        Keep playing
+      </button>
+      <button type="button" class="dialog-action" id="reset-next">Continue</button>
+    </form>
+  </dialog>
+
+  <script>
+    // v1.0 - Initial build.
+
+    // TEACHER-EDITABLE CONTENT
+    // List helpers from cheapest to most expensive. "cost" is the starting
+    // price, and "rate" is the number of donuts one helper makes per second.
+    // Keep the IDs the same when renaming helpers so saved counts still match.
+    const HELPERS = [
+      { id: 'sprinkles', name: 'Sprinkle Shaker', icon: '✨', cost: 15, rate: 1 },
+      { id: 'dough', name: 'Dough Mixer', icon: '🥣', cost: 80, rate: 5 },
+      { id: 'fryer', name: 'Donut Fryer', icon: '🍳', cost: 400, rate: 20 },
+      { id: 'glazer', name: 'Glazing Robot', icon: '🤖', cost: 2400, rate: 85 },
+      { id: 'factory', name: 'Donut Factory', icon: '🏭', cost: 12000, rate: 400 }
+    ];
+
+    // Adjust how fast prices rise, how often the browser saves, and how
+    // much time away counts toward offline earnings.
+    const SETTINGS = {
+      priceIncrease: 1.17,
+      saveEveryMs: 4000,
+      offlineLimitMs: 8 * 60 * 60 * 1000,
+      storageKey: 'donut-clicker.save.v1'
+    };
+
+    // Find the controls and status messages the game will update.
+    const makeButton = document.querySelector('#make');
+    const action = document.querySelector('#action');
+    const balance = document.querySelector('#balance');
+    const rate = document.querySelector('#rate');
+    const shop = document.querySelector('#helpers');
+    const offlineMessage = document.querySelector('#offline-message');
+    const storageMessage = document.querySelector('#storage-message');
+    const actionMessage = document.querySelector('#action-message');
+    const resetButton = document.querySelector('#reset');
+    const resetDialog = document.querySelector('#reset-dialog');
+    const resetHeading = document.querySelector('#reset-heading');
+    const resetDescription = document.querySelector('#reset-description');
+    const resetCancel = document.querySelector('#reset-cancel');
+    const resetNext = document.querySelector('#reset-next');
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+    // Use commas in ordinary numbers and words in large ones.
+    // For example, 1,250 stays "1,250" and 1,250,000 becomes "1.25 million".
+    const numberFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
+    const longUnits = ['million', 'billion', 'trillion', 'quadrillion'];
+
+    function formatNumber(value) {
+      const unitIndex = longUnits.findLastIndex((_, index) => value >= 10 ** (6 + index * 3));
+      if (unitIndex === -1) return numberFormat.format(value);
+
+      const unitSize = 10 ** (6 + unitIndex * 3);
+      return numberFormat.format(value / unitSize) + ' ' + longUnits[unitIndex];
+    }
+
+    // A new game starts with an empty wallet and no helpers. Keep separate
+    // timestamps for the last whole production second and the last save.
+    function newGame(now) {
+      return {
+        version: 1,
+        donuts: 0,
+        owned: Object.fromEntries(HELPERS.map(helper => [helper.id, 0])),
+        lastProducedAt: now,
+        savedAt: now
+      };
+    }
+
+    // Load and check the saved JSON before using it. Missing helper IDs start
+    // at zero so the teacher can add helpers without breaking existing saves.
+    function readGame() {
+      try {
+        const raw = localStorage.getItem(SETTINGS.storageKey);
+        if (raw === null) return null;
+
+        const saved = JSON.parse(raw);
+        if (saved?.version !== 1 ||
+            !Number.isSafeInteger(saved.donuts) || saved.donuts < 0 ||
+            !Number.isSafeInteger(saved.savedAt) || saved.savedAt < 0 ||
+            !Number.isSafeInteger(saved.lastProducedAt) || saved.lastProducedAt < 0 ||
+            saved.lastProducedAt > saved.savedAt ||
+            !saved.owned || typeof saved.owned !== 'object' || Array.isArray(saved.owned)) {
+          throw new Error('Invalid save');
+        }
+
+        const restored = newGame(saved.savedAt);
+        restored.donuts = saved.donuts;
+        restored.lastProducedAt = saved.lastProducedAt;
+
+        for (const helper of HELPERS) {
+          const count = saved.owned[helper.id];
+          if (Number.isSafeInteger(count) && count >= 0) {
+            restored.owned[helper.id] = count;
+          }
+        }
+
+        return restored;
+      } catch {
+        storageMessage.textContent = 'Your saved game could not be loaded. You can still play.';
+        return null;
+      }
+    }
+
+    // Save the current game as JSON in the browser. If storage is blocked,
+    // show a message and keep the current game running in memory.
+    function saveGame(now) {
+      game.savedAt = now;
+
+      try {
+        localStorage.setItem(SETTINGS.storageKey, JSON.stringify(game));
+        if (storageMessage.textContent) storageMessage.textContent = '';
+      } catch {
+        storageMessage.textContent =
+          'This browser could not save your progress. You can keep playing in this tab.';
+      }
+    }
+
+    // Add up production from all owned helpers. Keep the donut balance
+    // within the range JavaScript can represent as exact whole numbers.
+    function productionRate() {
+      const total = HELPERS.reduce(
+        (sum, helper) => sum + helper.rate * game.owned[helper.id],
+        0
+      );
+      return Math.min(total, Number.MAX_SAFE_INTEGER);
+    }
+
+    function addDonuts(amount) {
+      const credited = Math.min(amount, Number.MAX_SAFE_INTEGER - game.donuts);
+      game.donuts += credited;
+      return credited;
+    }
+
+    // Price goes up by 17 percent per helper already owned, rounded up.
+    function nextCost(helper) {
+      return Math.ceil(helper.cost * SETTINGS.priceIncrease ** game.owned[helper.id]);
+    }
+
+    // Pay for each whole second that elapsed, even if the browser ran a
+    // timer late. Keep leftover milliseconds for the next production check.
+    function produceThrough(now) {
+      if (now < game.lastProducedAt) game.lastProducedAt = now;
+
+      const seconds = Math.floor((now - game.lastProducedAt) / 1000);
+      game.lastProducedAt += seconds * 1000;
+      return addDonuts(seconds * productionRate());
+    }
+
+    // Calculate earnings for time away, with an eight-hour limit. Save
+    // immediately so reloading cannot collect the same earnings twice.
+    function collectOffline(now, awayFrom) {
+      const awayMs = Math.max(0, now - awayFrom);
+      const eligibleMs = Math.min(awayMs, SETTINGS.offlineLimitMs);
+      const carryMs = Math.max(0, Math.min(999, awayFrom - game.lastProducedAt));
+
+      game.lastProducedAt = now - eligibleMs - carryMs;
+      const earned = produceThrough(now);
+
+      if (awayMs >= 1000) {
+        const donuts = earned === 1 ? 'donut' : 'donuts';
+        const limitMessage = awayMs > SETTINGS.offlineLimitMs
+          ? ' Earnings are capped at 8 hours.'
+          : '';
+
+        offlineMessage.textContent =
+          'Welcome back! You earned ' + formatNumber(earned) + ' ' +
+          donuts + ' while away.' + limitMessage;
+      }
+
+      saveGame(now);
+    }
+
+    // Create each shop row once. Reuse those buttons on later updates so
+    // shopping with the keyboard does not move focus out of the shop.
+    const cards = HELPERS.map((helper, index) => {
+      const row = document.createElement('li');
+      row.className = 'helper';
+      row.innerHTML = '<span class="helper-icon" aria-hidden="true"></span>' +
+        '<div><h3></h3><p></p></div>' +
+        '<button type="button" class="buy">Buy <span class="price"></span></button>';
+
+      row.querySelector('.helper-icon').textContent = helper.icon;
+      row.querySelector('h3').textContent = helper.name;
+
+      const details = row.querySelector('p');
+      details.id = 'helper-details-' + index;
+
+      const button = row.querySelector('button');
+      button.setAttribute('aria-describedby', details.id);
+      button.addEventListener('click', () => buyHelper(helper));
+
+      shop.append(row);
+      return { helper, details, button, price: row.querySelector('.price') };
+    });
+
+    // Update the counters and shop. Each purchase button tells screen
+    // readers which helper it buys, its price, and whether it is available.
+    function render() {
+      balance.textContent = formatNumber(game.donuts);
+      rate.textContent = formatNumber(productionRate());
+
+      for (const { helper, details, button, price } of cards) {
+        const cost = nextCost(helper);
+        const validCost = Number.isSafeInteger(cost);
+        const costText = validCost ? formatNumber(cost) : 'Sold out';
+
+        details.textContent = formatNumber(helper.rate) + ' per sec each · ' +
+          formatNumber(game.owned[helper.id]) + ' owned';
+        price.textContent = costText;
+        button.setAttribute('aria-label', 'Buy ' + helper.name +
+          (validCost ? ' for ' + costText + ' donuts' : ', sold out'));
+        button.setAttribute('aria-disabled', String(!validCost || cost > game.donuts));
+      }
+    }
+
+    // Pay any production due at the old rate. Then check the price, subtract
+    // it from the balance, and add the new helper to the saved game.
+    function buyHelper(helper) {
+      const now = Date.now();
+      produceThrough(now);
+      const cost = nextCost(helper);
+
+      if (!Number.isSafeInteger(cost) || cost > game.donuts) return;
+
+      if (productionRate() === 0) game.lastProducedAt = now;
+      game.donuts -= cost;
+      game.owned[helper.id] += 1;
+
+      saveGame(now);
+      render();
+      actionMessage.textContent = 'Bought ' + helper.name + '. ' +
+        formatNumber(game.owned[helper.id]) + ' owned. ' +
+        formatNumber(productionRate()) + ' donuts per second.';
+    }
+
+    // Every button activation adds one donut. The floating +1 is decorative,
+    // so skip it when the user has enabled reduced motion.
+    makeButton.addEventListener('click', () => {
+      produceThrough(Date.now());
+      const credited = addDonuts(1);
+      render();
+      actionMessage.textContent = formatNumber(game.donuts) + ' donuts on hand.';
+
+      if (!credited || reducedMotion.matches) return;
+
+      const marker = document.createElement('span');
+      marker.className = 'plus';
+      marker.textContent = '+1';
+      marker.setAttribute('aria-hidden', 'true');
+      action.append(marker);
+      marker.addEventListener('animationend', () => marker.remove(), { once: true });
+      window.setTimeout(() => marker.remove(), 800);
+    });
+
+    // A focused button already works with Space and Enter. Also support
+    // those keys when the page itself has focus. Leave other controls alone.
+    document.addEventListener('keydown', event => {
+      if (event.key !== ' ' && event.key !== 'Enter') return;
+      if (event.target === makeButton && event.repeat) event.preventDefault();
+
+      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey ||
+          event.shiftKey || resetDialog.open || event.target !== document.body) return;
+
+      event.preventDefault();
+      if (!event.repeat) makeButton.click();
+    });
+
+    // Require two separate confirmations. Focus "Keep playing" at each
+    // step so an extra Enter press or Escape leaves progress intact.
+    let resetStep = 1;
+
+    resetButton.addEventListener('click', () => {
+      resetStep = 1;
+      resetHeading.textContent = 'Start over?';
+      resetDescription.textContent = 'Starting over will erase your donuts and helpers.';
+      resetNext.textContent = 'Continue';
+      resetDialog.showModal();
+      resetCancel.focus();
+    });
+
+    resetNext.addEventListener('click', () => {
+      if (resetStep === 1) {
+        resetStep = 2;
+        resetHeading.textContent = 'Erase your progress?';
+        resetDescription.textContent = 'This is your final confirmation.';
+        resetNext.textContent = 'Erase and start over';
+        resetCancel.focus();
+        return;
+      }
+
+      const now = Date.now();
+      game = newGame(now);
+      offlineMessage.textContent = '';
+      saveGame(now);
+      render();
+      resetDialog.close();
+      actionMessage.textContent = 'Game reset. You have zero donuts and zero helpers.';
+    });
+
+    // Restore progress on open. If a save exists, pay for the time since
+    // the last save before showing the balance and shop.
+    const restored = readGame();
+    let game = restored ?? newGame(Date.now());
+    let awayFrom = document.hidden ? Date.now() : null;
+
+    if (restored) collectOffline(Date.now(), restored.savedAt);
+    render();
+
+    // Check for production frequently so the display updates promptly.
+    // Save every four seconds while the game is visible.
+    window.setInterval(() => {
+      if (awayFrom !== null) return;
+      if (produceThrough(Date.now()) > 0) render();
+    }, 250);
+
+    window.setInterval(() => {
+      if (awayFrom !== null) return;
+      const now = Date.now();
+      if (produceThrough(now) > 0) render();
+      saveGame(now);
+    }, SETTINGS.saveEveryMs);
+
+    // Save immediately when the page is hidden or left. When it becomes
+    // visible again, pay out the time away before restarting normal play.
+    function pauseAndSave() {
+      if (awayFrom !== null) return;
+
+      awayFrom = Date.now();
+      produceThrough(awayFrom);
+      saveGame(awayFrom);
+    }
+
+    function resume() {
+      if (document.hidden || awayFrom === null) return;
+
+      collectOffline(Date.now(), awayFrom);
+      awayFrom = null;
+      render();
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) pauseAndSave();
+      else resume();
+    });
+
+    window.addEventListener('pagehide', pauseAndSave);
+    window.addEventListener('pageshow', resume);
+  </script>
+</body>
+</html>
