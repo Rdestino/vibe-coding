@@ -1,1 +1,348 @@
+<!doctype html>
+<!--
+  v1.2 - Add round Mickey-style ears above the head.
+  v1.1 - Add a curly mustache that follows the face.
+  v1.0 - Initial build.
+  Library: Google MediaPipe Tasks Vision 0.10.21, from jsDelivr.
+  Its JavaScript and matching WebAssembly runtime run Face Landmarker in the browser.
+  https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21/
+  Model: Google's Face Landmarker float16, model revision 1, from Google:
+  https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Googly Eye Mirror</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #fff8eb; color: #242044; font: 1rem/1.5 system-ui, sans-serif; }
+  main { width: min(58rem, 100%); margin: auto; padding: clamp(1rem, 5vw, 3rem); }
+  h1 { margin: 0; font-size: clamp(2rem, 7vw, 4rem); line-height: 1.1; }
+  p { margin: .6rem 0 0; }
+  .controls { display: flex; flex-wrap: wrap; gap: .65rem; margin: 1.25rem 0 .75rem; }
+  button { min-height: 44px; padding: .55rem 1rem; border: 2px solid #39248c;
+    border-radius: .65rem; background: #fff; color: #39248c; font: inherit; font-weight: 700; cursor: pointer; }
+  #start { background: #39248c; color: #fff; }
+  button:disabled { background: #e9e5ef !important; color: #514a60 !important;
+    border-color: #b2a9bf; cursor: default; }
+  button:focus-visible { outline: 3px solid #854400; outline-offset: 3px; }
+  #status { min-height: 1.5em; margin-bottom: .65rem; font-weight: 700; }
+  figure { margin: 0; }
+  .stage { position: relative; overflow: hidden; aspect-ratio: 4/3; max-height: 68vh;
+    border-radius: 1rem; background: #241c3e; }
+  video, canvas, .placeholder { position: absolute; inset: 0; width: 100%; height: 100%; }
+  video, canvas { object-fit: contain; }
+  video { transform: scaleX(-1); }
+  canvas { pointer-events: none; }
+  .placeholder { display: grid; place-items: center; background: radial-gradient(circle, #5b4284, #241c3e); }
+  .placeholder[hidden] { display: none; }
+  .eye { width: clamp(2.5rem, 12vw, 6rem); aspect-ratio: 1; display: inline-grid; place-items: center;
+    border-radius: 50%; background: #fff; border: .2rem solid #1d1730; transform: rotate(-25deg); }
+  .eye::after { content: ""; width: 45%; aspect-ratio: 1; margin: 24% 0 0 24%;
+    border-radius: 50%; background: #171123; }
+  figcaption { margin-top: .75rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Googly Eye Mirror</h1>
+  <p>Start your camera, then tilt or turn your head to make the pupils swing.</p>
+  <div class="controls">
+    <button type="button" id="start">Start camera</button>
+    <button type="button" id="stop" disabled>Stop camera</button>
+  </div>
+  <p id="status" role="status" aria-atomic="true">Camera is off.</p>
+  <figure>
+    <div class="stage" aria-hidden="true">
+      <video id="mirror" autoplay muted playsinline></video>
+      <canvas id="overlay"></canvas>
+      <div class="placeholder" id="placeholder"><div><i class="eye"></i> <i class="eye"></i></div></div>
+    </div>
+    <figcaption>Your camera is mirrored. Googly eyes, a curly mustache and two round Mickey-style ears move with your face.</figcaption>
+  </figure>
+  <p>Camera frames and face landmarks stay in this browser. The first start downloads the tracking files.</p>
+</main>
+<script type="module">
+  // These two URLs share the exact same SDK version. The model uses Google's own revision number.
+  const sdk = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21";
+  const model = "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
+  const start = document.querySelector("#start");
+  const stop = document.querySelector("#stop");
+  const video = document.querySelector("#mirror");
+  const canvas = document.querySelector("#overlay");
+  const ctx = canvas.getContext("2d");
+  const status = document.querySelector("#status");
+  const placeholder = document.querySelector("#placeholder");
+  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  let detectorPromise;
+  let session;
 
+  // Download the model when requested and reuse it across camera sessions.
+  // Clear a failed load so the Start button can retry it.
+  function loadDetector() {
+    detectorPromise ??= (async () => {
+      const { FilesetResolver, FaceLandmarker } = await import(sdk + "/vision_bundle.mjs");
+      const wasm = await FilesetResolver.forVisionTasks(sdk + "/wasm");
+      return FaceLandmarker.createFromOptions(wasm, {
+        baseOptions: { modelAssetPath: model, delegate: "CPU" },
+        runningMode: "VIDEO",
+        numFaces: 1
+      });
+    })().catch(error => {
+      detectorPromise = undefined;
+      throw error;
+    });
+    return detectorPromise;
+  }
+
+  // Announce changes in tracking without repeating the same message on every video frame.
+  function say(message) {
+    if (status.textContent !== message) status.textContent = message;
+  }
+
+  // End this session immediately. Late permission results are released by startCamera().
+  function stopCamera(message = "Camera is off.", returnFocus = true) {
+    const previous = session;
+    session = undefined;
+    cancelAnimationFrame(previous?.frame);
+    previous?.stream?.getTracks().forEach(track => track.stop());
+    video.pause();
+    video.srcObject = null;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    placeholder.hidden = false;
+    stop.disabled = true;
+    start.disabled = false;
+    say(message);
+    if (returnFocus) start.focus();
+  }
+
+  // Request video only after Start is activated. A session object lets Stop cancel
+  // any step that is still waiting on camera permission, playback or model loading.
+  async function startCamera() {
+    if (session) return;
+    const current = { eyes: [], videoTime: -1, lastDetection: -Infinity, lastDraw: 0 };
+    session = current;
+    start.disabled = true;
+    stop.disabled = false;
+    stop.focus();
+    say("Waiting for camera permission…");
+    let cameraReady = false;
+    try {
+      if (!navigator.mediaDevices?.getUserMedia) {
+        stopCamera("Camera access is unavailable. Open this file in a browser that allows camera access, or use HTTPS.");
+        return;
+      }
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: { facingMode: "user", width: { ideal: 960 }, height: { ideal: 720 } }
+      });
+      if (session !== current) {
+        stream.getTracks().forEach(track => track.stop());
+        return;
+      }
+      current.stream = stream;
+      for (const track of stream.getVideoTracks()) {
+        track.addEventListener("ended", () => {
+          if (session === current) stopCamera("The camera disconnected.", false);
+        });
+      }
+      video.srcObject = stream;
+      await video.play();
+      if (session !== current) return;
+      cameraReady = true;
+      placeholder.hidden = true;
+      say("Loading face tracking…");
+      current.detector = await loadDetector();
+      if (session !== current) return;
+      say("Looking for a face...");
+      current.frame = requestAnimationFrame(now => drawFrame(current, now));
+    } catch (error) {
+      if (session !== current) return;
+      let message = "The camera could not start. Check that it is available and try again.";
+      if (cameraReady) message = "Face tracking could not load. Check your internet connection and try again.";
+      else if (error.name === "NotAllowedError") message = "Camera access was denied. Allow it in your browser and try again.";
+      else if (error.name === "NotFoundError") message = "No camera was found. Connect a camera and try again.";
+      stopCamera(message);
+    }
+  }
+
+  // Mirror the landmark coordinates to match the video. Each eye position comes
+  // from two eye corners. Their distance sets the size of the three effects.
+  function trackEyes(current, landmarks) {
+    if (!landmarks) {
+      current.eyes = [];
+      current.mustache = null;
+      current.ears = null;
+      say("Looking for a face...");
+      return;
+    }
+    const centers = [[33, 133], [362, 263]].map(([first, second]) => ({
+      x: (1 - (landmarks[first].x + landmarks[second].x) / 2) * canvas.width,
+      y: (landmarks[first].y + landmarks[second].y) / 2 * canvas.height
+    }));
+    const radius = .44 * Math.hypot(centers[1].x - centers[0].x, centers[1].y - centers[0].y);
+    const angle = Math.atan2(centers[0].y - centers[1].y, centers[0].x - centers[1].x);
+    // The upper forehead anchors the ears. Rotate them with the line through both eyes.
+    const forehead = landmarks[10];
+    current.ears = {
+      x: (1 - forehead.x) * canvas.width,
+      y: forehead.y * canvas.height,
+      size: radius,
+      angle
+    };
+    // Anchor the mustache between the base of the nose and the top of the upper lip.
+    // The line between the mirrored eye centers provides the angle of the face.
+    const nose = landmarks[2];
+    const lip = landmarks[0];
+    current.mustache = {
+      x: (1 - (nose.x * .43 + lip.x * .57)) * canvas.width,
+      y: (nose.y * .43 + lip.y * .57) * canvas.height,
+      size: radius * 1.6,
+      angle
+    };
+    current.eyes = centers.map(({ x, y }, index) => {
+      const eye = current.eyes[index] ?? { x, y, radius, px: 0, py: 0, vx: 0, vy: 0 };
+      const limit = radius * 5;
+      const clamp = value => Math.max(-limit, Math.min(limit, value));
+      // When the eye moves, the loose pupil gets a push in the opposite direction.
+      eye.vx -= clamp((x - eye.x) * 13);
+      eye.vy -= clamp((y - eye.y) * 13);
+      return Object.assign(eye, { x, y, radius });
+    });
+    say("Face found. Googly eyes are active.");
+  }
+
+  // Draw the curved headband and two round ears in the face's tilted coordinate system.
+  // The same face-size measurement used for the eyes also scales the ears.
+  function paintEars({ x, y, size, angle }) {
+    if (size < 1) return;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.scale(size, size);
+    ctx.fillStyle = ctx.strokeStyle = "#19151f";
+    ctx.beginPath();
+    ctx.moveTo(-1.85, .29);
+    ctx.bezierCurveTo(-1.20, -.72, 1.20, -.72, 1.85, .29);
+    ctx.lineWidth = .24;
+    ctx.lineCap = "round";
+    ctx.stroke();
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.arc(side * 1.68, -.94, 1.04, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // Draw one curled half twice, flipping the second half around the center.
+  // Working in local coordinates keeps the curls the same shape at any size or tilt.
+  function paintMustache({ x, y, size, angle }) {
+    if (size < 1) return;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.scale(size, size);
+    ctx.fillStyle = "#301916";
+    for (const side of [-1, 1]) {
+      ctx.save();
+      ctx.scale(side, 1);
+      ctx.beginPath();
+      ctx.moveTo(-.025, -.02);
+      ctx.bezierCurveTo(.21, -.32, .45, -.20, .61, -.02);
+      ctx.bezierCurveTo(.83, .22, 1.09, .08, 1.03, -.12);
+      ctx.bezierCurveTo(1, -.24, .88, -.24, .86, -.13);
+      ctx.bezierCurveTo(.79, -.29, .99, -.40, 1.13, -.23);
+      ctx.bezierCurveTo(1.42, .13, .98, .48, .62, .40);
+      ctx.bezierCurveTo(.36, .35, .15, .22, -.025, .13);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  // Pull the pupil downward with a damped spring and bounce it off the inside rim.
+  // With reduced motion enabled, the eyes follow the face with fixed pupils.
+  function paintEye(eye, dt) {
+    const { x, y, radius } = eye;
+    if (radius < 1) return;
+    if (reduceMotion.matches) {
+      eye.px = 0;
+      eye.py = radius * .23;
+      eye.vx = eye.vy = 0;
+    } else {
+      const damping = Math.exp(-4.7 * dt);
+      eye.vx = (eye.vx - eye.px * 42 * dt) * damping;
+      eye.vy = (eye.vy + (radius * .32 - eye.py) * 42 * dt) * damping;
+      eye.px += eye.vx * dt;
+      eye.py += eye.vy * dt;
+      const distance = Math.hypot(eye.px, eye.py);
+      const rim = radius * .49;
+      if (distance > rim) {
+        const nx = eye.px / distance;
+        const ny = eye.py / distance;
+        eye.px = nx * rim;
+        eye.py = ny * rim;
+        const outward = Math.max(0, eye.vx * nx + eye.vy * ny);
+        eye.vx -= 1.55 * outward * nx;
+        eye.vy -= 1.55 * outward * ny;
+      }
+    }
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fillStyle = "#fffdf8";
+    ctx.fill();
+    ctx.lineWidth = Math.max(1, radius * .09);
+    ctx.strokeStyle = "#211830";
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(x + eye.px, y + eye.py, radius * .39, 0, Math.PI * 2);
+    ctx.fillStyle = "#131019";
+    ctx.fill();
+  }
+
+  // Size the overlay to the source video so it stays aligned at any window size.
+  // Detect at up to about 24 frames per second and animate the pupils on screen refreshes.
+  function drawFrame(current, now) {
+    if (session !== current) return;
+    const dt = Math.min(.032, (now - (current.lastDraw || now)) / 1000);
+    current.lastDraw = now;
+    if (video.readyState >= 2 && video.videoWidth && video.videoHeight) {
+      if (canvas.width !== video.videoWidth || canvas.height !== video.videoHeight) {
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        current.eyes = [];
+        current.mustache = null;
+        current.ears = null;
+      }
+      if (video.currentTime !== current.videoTime && now - current.lastDetection >= 41) {
+        current.videoTime = video.currentTime;
+        current.lastDetection = now;
+        try {
+          trackEyes(current, current.detector.detectForVideo(video, now).faceLandmarks[0]);
+        } catch {
+          stopCamera("Face tracking stopped. Press Start camera to try again.");
+          return;
+        }
+      }
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (current.ears) paintEars(current.ears);
+      if (current.mustache) paintMustache(current.mustache);
+      current.eyes.forEach(eye => paintEye(eye, dt));
+    }
+    current.frame = requestAnimationFrame(next => drawFrame(current, next));
+  }
+
+  // Native buttons work with touch, mouse, Enter and Space. Release the camera
+  // when leaving the page, including when it goes into the browser's back cache.
+  start.addEventListener("click", startCamera);
+  stop.addEventListener("click", () => stopCamera());
+  addEventListener("pagehide", () => {
+    if (session) stopCamera("Camera is off.", false);
+  });
+</script>
+</body>
+</html>
