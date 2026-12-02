@@ -1,13 +1,395 @@
-Month,Tacos,Burritos,Drinks,Tips
-January,1040,620,710,685.50
-February,1125,665,760,734.25
-March,1380,790,925,896.75
-April,1625,920,1160,1068.50
-May,1960,1045,1450,1294.25
-June,2310,1185,1830,1518.75
-July,2585,1310,2175,1736.50
-August,2470,1265,2060,1659.25
-September,2085,1110,1535,1387.75
-October,1760,985,1240,1174.50
-November,1320,775,890,865.25
-December,1195,710,805,792.50
+<!doctype html>
+<!--
+v1.0 - Initial build: local spreadsheet dashboard.
+Chart.js 4.4.9 — jsDelivr — https://cdn.jsdelivr.net/npm/chart.js@4.4.9/dist/chart.umd.min.js
+Draws the responsive bar and line charts.
+SheetJS Community Edition 0.20.3 — official SheetJS CDN —
+https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js
+Reads spreadsheet files in the browser and extracts worksheet cells.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net/npm/chart.js@4.4.9/dist/chart.umd.min.js https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <title>Spreadsheet Dashboard</title>
+  <style>
+    :root { color-scheme: light; --ink: #18322f; --muted: #475c57; --accent: #13624f; --paper: #f4f6f0; --line: #d5dfd7; }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: var(--ink); background: var(--paper); font: 1rem/1.5 system-ui, sans-serif; }
+    main { width: min(100% - 2rem, 75rem); margin: 0 auto; padding: clamp(1.5rem, 5vw, 4rem) 0; }
+    h1, h2, p, figure, dl, dd { margin: 0; }
+    h1 { font: 700 clamp(2.2rem, 6vw, 4.4rem)/1.06 Georgia, serif; letter-spacing: -.035em; }
+    h2, figcaption { font: 700 1.35rem/1.2 Georgia, serif; }
+    button, select, input { font: inherit; color: inherit; }
+    :focus-visible { outline: 3px solid #925016; outline-offset: 3px; }
+    header { display: flex; justify-content: space-between; align-items: end; flex-wrap: wrap; gap: 1.25rem; margin-bottom: 1.5rem; }
+    .privacy { margin-top: .6rem; color: var(--muted); }
+    .file { display: grid; gap: .35rem; font-weight: 650; max-width: 100%; }
+    input[type=file] { width: min(100%, 24rem); min-height: 2.75rem; font-weight: 400; }
+    ::file-selector-button { margin-right: .65rem; padding: .55rem .85rem; border: 0; border-radius: .4rem; color: white; background: var(--accent); font: inherit; font-weight: 650; cursor: pointer; }
+    .controls, .metric, figure, .table-panel { background: white; border: 1px solid var(--line); border-radius: .7rem; }
+    .controls, .table-panel { padding: clamp(.9rem, 2.3vw, 1.4rem); }
+    .controls > p { overflow-wrap: anywhere; }
+    .choose, .metrics, .charts { display: grid; gap: .85rem; }
+    .choose { grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); margin-top: .85rem; }
+    .choose label { display: grid; gap: .3rem; min-width: 0; font-weight: 650; }
+    select, input[type=number] { display: block; width: 100%; min-width: 0; height: 2.75rem; padding: 0 .65rem; background: white; border: 1px solid #779087; border-radius: .35rem; font-weight: 400; line-height: normal; }
+    .select-wrap { position: relative; display: block; min-width: 0; }
+    .select-wrap select { position: relative; z-index: 1; opacity: 0; cursor: pointer; }
+    .select-value { position: absolute; inset: 0; display: block; padding: 0 2.1rem 0 .65rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: calc(2.75rem - 2px); background: white; border: 1px solid #779087; border-radius: .35rem; font-weight: 400; pointer-events: none; }
+    .select-value::after { position: absolute; top: 50%; right: .85rem; width: .45rem; height: .45rem; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: translateY(-70%) rotate(45deg); content: ""; }
+    .select-wrap:focus-within { outline: 3px solid #925016; outline-offset: 3px; border-radius: .35rem; }
+    .help, .status, .peak-label, .chart-note { color: var(--muted); font-size: .9rem; }
+    .help { margin-top: .7rem; }
+    .status { margin: .65rem 0 1rem; }
+    .metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: .85rem; }
+    .metric { padding: .9rem 1rem; border-top: 3px solid #578976; }
+    dt { color: var(--muted); font-size: .9rem; font-weight: 650; }
+    dd > span { display: block; overflow-wrap: anywhere; }
+    .big { font-size: clamp(1.45rem, 3.1vw, 2.45rem); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.25; }
+    .charts { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: .85rem; }
+    figure { min-width: 0; padding: 1rem; }
+    figcaption { margin-bottom: .8rem; }
+    .plot { position: relative; height: clamp(14rem, 30vw, 19rem); }
+    .chart-note { margin-bottom: .85rem; }
+    .table-scroll { overflow: auto; max-height: 32rem; margin-top: .8rem; }
+    table { border-collapse: collapse; width: 100%; text-align: left; }
+    caption { text-align: left; color: var(--muted); padding-bottom: .4rem; overflow-wrap: anywhere; }
+    th, td { padding: .55rem .7rem; border-bottom: 1px solid var(--line); min-width: 6rem; max-width: 26rem; overflow-wrap: anywhere; }
+    thead th { background: #edf3ee; }
+    tbody th { font-weight: 500; }
+    .selected { background: #f1f6f2; }
+    [hidden] { display: none !important; }
+    @media (max-width: 48rem) { .charts { grid-template-columns: minmax(0, 1fr); } }
+    @media (max-width: 36rem) { .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (forced-colors: active) { ::file-selector-button { border: 1px solid ButtonText; } .select-wrap:focus-within { outline-color: Highlight; } }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div>
+        <h1>Spreadsheet Dashboard</h1>
+        <p class="privacy">Your spreadsheet file never leaves this computer.</p>
+      </div>
+      <label class="file">Open a spreadsheet
+        <input id="file" type="file" aria-describedby="formats">
+        <span id="formats" class="help">Excel, CSV, TSV, ODS and other SheetJS formats</span>
+      </label>
+    </header>
+
+    <section class="controls" aria-label="Spreadsheet settings">
+      <p id="source"></p>
+      <div class="choose">
+        <label id="sheet-control" hidden>Worksheet<span class="select-wrap"><select id="sheet"></select><span class="select-value" aria-hidden="true"></span></span></label>
+        <label id="header-control">Header row
+          <input id="header-row" type="number" min="0" step="1" value="1" inputmode="numeric" aria-describedby="header-help">
+        </label>
+        <label>Labels column<span class="select-wrap"><select id="labels"></select><span class="select-value" aria-hidden="true"></span></span></label>
+        <label>Numbers column<span class="select-wrap"><select id="numbers"></select><span class="select-value" aria-hidden="true"></span></span></label>
+      </div>
+      <p id="header-help" class="help">Use 0 for a sheet without headers.</p>
+    </section>
+    <p id="status" class="status" role="status" aria-live="polite"></p>
+
+    <section aria-label="Summary">
+      <dl class="metrics">
+        <div class="metric"><dt>Rows</dt><dd><span class="big" id="rows"></span></dd></div>
+        <div class="metric"><dt>Total</dt><dd><span class="big" id="total"></span></dd></div>
+        <div class="metric"><dt>Average</dt><dd><span class="big" id="average"></span></dd></div>
+        <div class="metric"><dt>Highest value</dt><dd><span class="big" id="highest"></span><span class="peak-label" id="peak"></span></dd></div>
+      </dl>
+    </section>
+    <p id="chart-note" class="chart-note" hidden></p>
+    <section class="charts" id="charts" aria-label="Charts">
+      <figure>
+        <figcaption id="bar-title">Bar chart</figcaption>
+        <div class="plot"><canvas id="bar" role="img" aria-labelledby="bar-title" aria-describedby="chart-description"></canvas></div>
+      </figure>
+      <figure>
+        <figcaption id="line-title">Line chart</figcaption>
+        <div class="plot"><canvas id="line" role="img" aria-labelledby="line-title" aria-describedby="chart-description"></canvas></div>
+      </figure>
+    </section>
+    <p id="chart-description" hidden></p>
+    <section class="table-panel" aria-labelledby="table-title">
+      <h2 id="table-title">Data table</h2>
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Data table, scrollable">
+        <table><caption id="caption"></caption><thead id="thead"></thead><tbody id="tbody"></tbody></table>
+      </div>
+    </section>
+  </main>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.9/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <script>
+    "use strict";
+
+    // Keep a copy of the practice data in this HTML so the dashboard opens with an example.
+    // Choosing a file replaces the example in memory. The page never changes the original file.
+    const example = [
+      ["Month", "Tacos", "Burritos", "Drinks", "Tips"],
+      ["January", 1040, 620, 710, 685.50], ["February", 1125, 665, 760, 734.25],
+      ["March", 1380, 790, 925, 896.75], ["April", 1625, 920, 1160, 1068.50],
+      ["May", 1960, 1045, 1450, 1294.25], ["June", 2310, 1185, 1830, 1518.75],
+      ["July", 2585, 1310, 2175, 1736.50], ["August", 2470, 1265, 2060, 1659.25],
+      ["September", 2085, 1110, 1535, 1387.75], ["October", 1760, 985, 1240, 1174.50],
+      ["November", 1320, 775, 890, 865.25], ["December", 1195, 710, 805, 792.50]
+    ];
+    const byId = id => document.getElementById(id);
+    const labelsSelect = byId("labels");
+    const numbersSelect = byId("numbers");
+    const sheetSelect = byId("sheet");
+    const headerInput = byId("header-row");
+    const formatNumber = new Intl.NumberFormat(undefined, { maximumSignificantDigits: 12 });
+    const formatAverage = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
+    let workbook = null;
+    let matrix = example.map((row, index) => ({
+      line: index + 1,
+      cells: new Map(row.map((value, column) => [column, {
+        value, display: column === 4 && index > 0 ? value.toFixed(2) : String(value)
+      }]))
+    }));
+    let columns = [];
+    let rows = [];
+    let activeCharts = [];
+    let loadSequence = 0;
+
+    // Accept real numbers and common US-style numbers stored as text. Keep blanks,
+    // spreadsheet errors, booleans and other text out of the math. Zero is a valid number.
+    function numericValue(value) {
+      if (typeof value === "number") return Number.isFinite(value) ? value : null;
+      if (typeof value !== "string") return null;
+      let input = value.trim();
+      const parentheses = /^\(.+\)$/.test(input);
+      if (parentheses) input = "-" + input.slice(1, -1).trim();
+      const percent = input.endsWith("%");
+      if (percent) input = input.slice(0, -1).trim();
+      input = input.replace(/^([+-]?)[\$€£]\s*/, "$1");
+      if (!/^[+-]?(?:(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(input)) return null;
+      const number = Number(input.replaceAll(",", "")) / (percent ? 100 : 1);
+      return Number.isFinite(number) ? number : null;
+    }
+
+    // Read only populated SheetJS cells, using their actual row and column coordinates.
+    // Retain their formatted display separately so dates and other labels look familiar.
+    function worksheetRows(sheet) {
+      const rowMap = new Map();
+      for (const [address, cell] of Object.entries(sheet ?? {})) {
+        if (!/^[A-Z]+[1-9]\d*$/.test(address) || cell.t === "z" || cell.v == null || cell.v === "") continue;
+        const position = XLSX.utils.decode_cell(address);
+        const line = position.r + 1;
+        if (!rowMap.has(line)) rowMap.set(line, new Map());
+        rowMap.get(line).set(position.c, { value: cell.t === "e" ? null : cell.v, display: XLSX.utils.format_cell(cell) });
+      }
+      return [...rowMap].sort(([left], [right]) => left - right).map(([line, cells]) => ({ line, cells }));
+    }
+
+    // Generate Excel-style column letters even when the example is running offline.
+    function columnLetter(column) {
+      let letter = "";
+      for (let index = column + 1; index > 0; index = Math.floor((index - 1) / 26)) {
+        letter = String.fromCharCode(65 + (index - 1) % 26) + letter;
+      }
+      return letter;
+    }
+
+    // Build both menus from the selected header row. Column letters distinguish duplicate
+    // headings. Prefer a text column for labels and a column with numbers for values.
+    function setColumns() {
+      const line = headerInput.valueAsNumber;
+      if (!Number.isInteger(line) || line < 0) {
+        byId("status").textContent = "Enter a whole number of 0 or higher for the header row.";
+        return;
+      }
+      const header = matrix.find(row => row.line === line);
+      rows = matrix.filter(row => row.line > line);
+      const indices = new Set();
+      for (const row of header ? [header, ...rows] : rows) {
+        for (const column of row.cells.keys()) indices.add(column);
+      }
+      columns = [...indices].sort((left, right) => left - right).map(index => {
+        const heading = header?.cells.get(index)?.display?.trim();
+        const letter = columnLetter(index);
+        return { index, name: heading || "Column " + letter, letter, hasHeading: Boolean(heading) };
+      });
+      for (const select of [labelsSelect, numbersSelect]) {
+        select.replaceChildren(...columns.map(column =>
+          new Option(column.name + (column.hasHeading ? " (" + column.letter + ")" : ""), column.index)
+        ));
+        select.disabled = columns.length === 0;
+      }
+      const numericColumns = new Set();
+      for (const row of rows) {
+        for (const [index, cell] of row.cells) {
+          if (numericValue(cell.value) !== null) numericColumns.add(index);
+        }
+      }
+      const labels = columns.find(column => !numericColumns.has(column.index)) ?? columns[0];
+      if (labels) labelsSelect.value = labels.index;
+      const numbers = columns.find(column => column.index !== labels?.index && numericColumns.has(column.index)) ??
+        columns.find(column => numericColumns.has(column.index)) ?? columns.find(column => column.index !== labels?.index) ?? columns[0];
+      if (numbers) numbersSelect.value = numbers.index;
+      updateDashboard();
+    }
+
+    // Count all nonempty data rows. Calculate the total, average and maximum from
+    // numeric cells only, keeping the first label when the highest value is tied.
+    function updateDashboard() {
+      // Mirror the selected text in the styled field while the native menu handles input.
+      for (const select of [sheetSelect, labelsSelect, numbersSelect]) {
+        select.nextElementSibling.textContent = select.selectedOptions[0]?.text ?? "—";
+      }
+      const labelColumn = labelsSelect.value === "" ? -1 : Number(labelsSelect.value);
+      const numberColumn = numbersSelect.value === "" ? -1 : Number(numbersSelect.value);
+      const labelName = columns.find(column => column.index === labelColumn)?.name ?? "";
+      const numberName = columns.find(column => column.index === numberColumn)?.name ?? "";
+      const points = rows.map(row => ({
+        label: row.cells.get(labelColumn)?.display?.trim() || "Row " + row.line,
+        value: numericValue(row.cells.get(numberColumn)?.value)
+      }));
+      let total = 0;
+      let count = 0;
+      let highest = null;
+      for (const point of points) {
+        if (point.value === null) continue;
+        total += point.value;
+        count += 1;
+        if (highest === null || point.value > highest.value) highest = point;
+      }
+      byId("rows").textContent = formatNumber.format(rows.length);
+      byId("total").textContent = count ? formatNumber.format(total) : "—";
+      const average = count ? total / count : 0;
+      const averageFormat = average !== 0 && Math.abs(average) < 0.01 ? formatNumber : formatAverage;
+      byId("average").textContent = count ? averageFormat.format(average) : "—";
+      byId("highest").textContent = highest ? formatNumber.format(highest.value) : "—";
+      byId("peak").textContent = highest?.label ?? "";
+      const skipped = points.length - count;
+      byId("status").textContent = count
+        ? numberName + " by " + labelName + " · " + formatNumber.format(count) + " numeric rows" +
+          (skipped ? " · " + formatNumber.format(skipped) + " blank or nonnumeric values skipped in calculations." : ".")
+        : (rows.length ? "Choose a numbers column with numeric values." : "No data rows found below the selected header.");
+      drawCharts(points, numberName, labelName, count);
+      drawTable(labelColumn, numberColumn, numberName);
+    }
+
+    // Replace the two chart instances whenever a selection changes. Null points
+    // leave gaps, so missing values never look like zeroes. The table has the same data.
+    function drawCharts(points, numberName, labelName, count) {
+      for (const chart of activeCharts) chart.destroy();
+      activeCharts = [];
+      const chartAvailable = typeof window.Chart === "function";
+      byId("charts").hidden = !count || !chartAvailable;
+      byId("chart-note").hidden = chartAvailable;
+      byId("chart-note").textContent = chartAvailable ? "" : "Charts need Chart.js. Connect to the internet and reopen this page to load it.";
+      if (!count || !chartAvailable) return;
+      byId("chart-description").textContent = numberName + " by " + labelName + ". Individual values are available in the data table below.";
+      for (const type of ["bar", "line"]) {
+        byId(type + "-title").textContent = (type === "bar" ? "Bar chart" : "Line chart") + " · " + numberName;
+        const chart = new Chart(byId(type), {
+          type,
+          data: {
+            labels: points.map(point => point.label),
+            datasets: [{
+              label: numberName, data: points.map(point => point.value),
+              backgroundColor: type === "bar" ? "#28755f" : "#a34b22",
+              borderColor: type === "bar" ? "#28755f" : "#a34b22",
+              borderWidth: type === "bar" ? 0 : 2, borderRadius: 3,
+              pointRadius: points.length <= 72 ? 3 : 0, pointHitRadius: 8, spanGaps: false
+            }]
+          },
+          options: {
+            responsive: true, maintainAspectRatio: false, animation: false,
+            interaction: { mode: "nearest", intersect: false },
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { grid: { display: false }, ticks: { color: "#475c57", maxTicksLimit: 12, maxRotation: 45 } },
+              y: { beginAtZero: type === "bar", ticks: { color: "#475c57" }, grid: { color: "#e0e7e0" } }
+            }
+          }
+        });
+        activeCharts.push(chart);
+      }
+    }
+
+    // Show every populated column and data row. Use textContent for anything read
+    // from a file, so cell text can never become HTML or run as JavaScript.
+    function drawTable(labelColumn, numberColumn, numberName) {
+      const headings = document.createElement("tr");
+      for (const column of columns) {
+        const cell = document.createElement("th");
+        cell.scope = "col";
+        cell.textContent = column.name;
+        if (column.index === numberColumn) cell.className = "selected";
+        headings.append(cell);
+      }
+      const body = document.createDocumentFragment();
+      for (const row of rows) {
+        const tr = document.createElement("tr");
+        for (const column of columns) {
+          const isLabel = column.index === labelColumn;
+          const cell = document.createElement(isLabel ? "th" : "td");
+          if (isLabel) cell.scope = "row";
+          if (column.index === numberColumn) cell.className = "selected";
+          cell.textContent = row.cells.get(column.index)?.display ?? "";
+          tr.append(cell);
+        }
+        body.append(tr);
+      }
+      byId("caption").textContent = rows.length
+        ? formatNumber.format(rows.length) + " rows" + (numberName ? " · Highlighted column: " + numberName : "")
+        : "No data rows to show.";
+      byId("thead").replaceChildren(headings);
+      byId("tbody").replaceChildren(body);
+    }
+
+    // Start each worksheet at its first nonempty row. Users can choose a different
+    // header row if there is introductory text or enter 0 for a headerless sheet.
+    function openSheet() {
+      matrix = worksheetRows(workbook.Sheets[sheetSelect.value]);
+      headerInput.value = matrix[0]?.line ?? 1;
+      setColumns();
+    }
+
+    // Read a local file as bytes and pass those bytes directly to SheetJS. There is
+    // no form submission, upload, or storage. Ignore an earlier read if a newer one starts.
+    byId("file").addEventListener("change", async event => {
+      const file = event.target.files[0];
+      if (!file) return;
+      event.target.value = "";
+      const sequence = ++loadSequence;
+      if (!window.XLSX) {
+        byId("status").textContent = "File reading needs SheetJS. Connect to the internet and reopen this page to load it.";
+        return;
+      }
+      byId("status").textContent = "Reading " + file.name + "…";
+      try {
+        const bytes = await file.arrayBuffer();
+        if (sequence !== loadSequence) return;
+        const nextWorkbook = XLSX.read(bytes, { cellDates: true, cellText: true, raw: true });
+        if (!nextWorkbook.SheetNames.length) throw new Error("No worksheets");
+        workbook = nextWorkbook;
+        byId("source").textContent = file.name;
+        sheetSelect.replaceChildren(...workbook.SheetNames.map(name => new Option(name, name)));
+        byId("sheet-control").hidden = workbook.SheetNames.length < 2;
+        const firstPopulated = workbook.SheetNames.find(name => workbook.Sheets[name]?.["!ref"]);
+        sheetSelect.value = firstPopulated ?? workbook.SheetNames[0];
+        openSheet();
+      } catch (error) {
+        if (sequence !== loadSequence) return;
+        byId("status").textContent = "Could not open " + file.name + ". Choose a supported, unprotected spreadsheet.";
+      }
+    });
+
+    // Native controls work by keyboard and touch. Update both charts, all summary
+    // values and the table together so they always reflect the same column choices.
+    sheetSelect.addEventListener("change", openSheet);
+    headerInput.addEventListener("change", setColumns);
+    labelsSelect.addEventListener("change", updateDashboard);
+    numbersSelect.addEventListener("change", updateDashboard);
+    byId("source").textContent = "Example: Food Truck Sales";
+    setColumns();
+  </script>
+</body>
+</html>
