@@ -1,0 +1,394 @@
+<!doctype html>
+<!-- v1.0 - initial build. External libraries: none. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob:; media-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Photo Booth</title>
+<style>
+  :root {
+    color-scheme: light;
+    --paper: #fffaf2;
+    --ink: #312126;
+    --muted: #694f55;
+    --line: #dac9be;
+    --accent: #a33348;
+    --stage: #301f29;
+    font-family: system-ui, sans-serif;
+    color: var(--ink);
+    background: #f7ebe0;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; }
+  main { width: min(100% - 2rem, 68rem); margin: clamp(1.5rem, 6vw, 4.75rem) auto; }
+  header { border-top: 3px solid var(--ink); padding: 1rem 0 1.5rem; }
+  h1, h2 { font-family: Georgia, serif; margin: 0; }
+  h1 { font-size: clamp(3rem, 9vw, 6.5rem); letter-spacing: -.065em; line-height: 1; }
+  header p { margin: .8rem 0 0; color: var(--muted); }
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(16rem, .4fr); gap: 1rem; align-items: start; }
+  .card { background: var(--paper); border: 1px solid var(--line); border-radius: 1.25rem; padding: clamp(.85rem, 2.5vw, 1.4rem); }
+  .card-head { display: flex; gap: .75rem; flex-wrap: wrap; align-items: center; justify-content: space-between; margin-bottom: 1rem; }
+  h2 { font-size: 1.55rem; }
+  #camera-state { color: var(--muted); font-size: .875rem; }
+  #camera-state[data-live="true"] { color: #23624b; font-weight: 700; }
+  .stage { position: relative; display: grid; place-items: center; isolation: isolate; overflow: hidden; aspect-ratio: 4 / 3; border-radius: .8rem; background: var(--stage); color: var(--paper); }
+  .stage canvas, .flash, .countdown { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .stage canvas { object-fit: contain; }
+  .standby { text-align: center; padding: 1rem; }
+  .standby-mark { width: 4.2rem; height: 3rem; border: 2px solid #f5aeb2; border-radius: .55rem; display: grid; place-items: center; margin: 0 auto .9rem; }
+  .standby-mark::after { content: ''; width: 1.2rem; height: 1.2rem; border: 2px solid #f5aeb2; border-radius: 50%; }
+  .countdown { display: grid; place-items: center; background: #20151c80; color: white; font: bold clamp(4rem, 17vw, 9rem)/1 Georgia, serif; text-shadow: 0 .1em .2em #160e14; pointer-events: none; }
+  .flash { background: white; pointer-events: none; }
+  @media (prefers-reduced-motion: reduce) { .flash { display: none; } }
+  .controls, .filters { display: flex; flex-wrap: wrap; gap: .45rem; }
+  .controls { margin-top: 1rem; }
+  button, .download { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: .55rem .8rem; border: 1px solid var(--line); border-radius: .55rem; background: var(--paper); color: var(--ink); font: 650 .9rem/1.2 system-ui, sans-serif; text-decoration: none; cursor: pointer; }
+  button:hover:not(:disabled), .download:hover { background: #f1e0d7; }
+  button:focus-visible, .download:focus-visible { outline: 3px solid #3e57a5; outline-offset: 3px; }
+  button:disabled, .download[aria-disabled="true"] { color: #715e63; background: #f4ebe4; cursor: default; }
+  button.primary:not(:disabled), .download:not([aria-disabled="true"]), button[aria-pressed="true"] { color: white; background: var(--accent); border-color: var(--accent); }
+  button.primary:hover:not(:disabled), .download:hover:not([aria-disabled="true"]), button[aria-pressed="true"]:hover { background: #822339; }
+  fieldset { min-inline-size: 0; margin: 1.1rem 0 0; padding: 0; border: 0; }
+  legend { padding: 0; margin-bottom: .5rem; font-weight: 700; }
+  .status { margin: .85rem 0 0; color: var(--muted); line-height: 1.45; min-height: 1.45em; }
+  .result { display: grid; justify-items: start; gap: .8rem; }
+  .result p { margin: 0; color: var(--muted); line-height: 1.45; }
+  .strip { display: block; width: min(100%, 15rem); height: auto; margin-inline: auto; }
+  .empty-strip { display: grid; gap: .5rem; width: min(100%, 8rem); margin: .2rem auto; background: #f4e7dd; padding: .65rem; border-radius: .2rem; transform: rotate(3deg); }
+  .empty-strip span { aspect-ratio: 4 / 3; border-radius: .16rem; background: #e4d1c5; }
+  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  @media (max-width: 46rem) { .layout { grid-template-columns: minmax(0, 1fr); } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Photo Booth</h1>
+    <p>Four photos, one strip. Your camera and photos stay on this device.</p>
+  </header>
+  <div class="layout">
+    <section class="card" aria-labelledby="booth-heading">
+      <div class="card-head">
+        <h2 id="booth-heading">Camera preview</h2>
+        <span id="camera-state">Camera off</span>
+      </div>
+      <div class="stage">
+        <video id="video" muted playsinline hidden></video>
+        <canvas id="preview" width="640" height="480" role="img" aria-label="Mirrored camera preview" hidden>Mirrored camera preview.</canvas>
+        <div id="standby" class="standby" aria-hidden="true">
+          <span class="standby-mark"></span>
+          <span id="standby-message">Camera is off</span>
+        </div>
+        <div id="countdown" class="countdown" aria-hidden="true" hidden></div>
+        <div id="flash" class="flash" aria-hidden="true" hidden></div>
+      </div>
+      <div class="controls">
+        <button id="start" type="button" class="primary">Start camera</button>
+        <button id="stop" type="button" disabled>Stop camera</button>
+        <button id="take" type="button" disabled>Take 4 photos</button>
+      </div>
+      <fieldset>
+        <legend>Filter</legend>
+        <div class="filters">
+          <button type="button" data-filter="none" aria-pressed="true">None</button>
+          <button type="button" data-filter="mono" aria-pressed="false">Black &amp; white</button>
+          <button type="button" data-filter="sepia" aria-pressed="false">Old photo</button>
+          <button type="button" data-filter="pop" aria-pressed="false">Pop art</button>
+          <button type="button" data-filter="negative" aria-pressed="false">Negative</button>
+        </div>
+      </fieldset>
+      <p class="status" id="status" role="status" aria-atomic="true">Start the camera to frame your first shot.</p>
+      <div class="sr-only" id="spoken-countdown" aria-live="assertive" aria-atomic="true"></div>
+    </section>
+    <section class="card result" aria-labelledby="strip-heading">
+      <h2 id="strip-heading">Your photo strip</h2>
+      <div id="empty-strip" class="empty-strip" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+      <img id="strip" class="strip" alt="Photo booth strip of four snapshots arranged from top to bottom" hidden>
+      <p id="result-message">Your strip will appear here after the fourth shot.</p>
+      <a id="download" class="download" aria-disabled="true" download="photo-booth-strip.png">Download PNG</a>
+    </section>
+  </div>
+</main>
+<script>
+'use strict';
+
+// v1.0 - initial build. The video stream, pixel edits and PNG all stay in this page.
+const get = (id) => document.getElementById(id);
+const video = get('video');
+const preview = get('preview');
+const previewContext = preview.getContext('2d', { alpha: false, willReadFrequently: true });
+const startButton = get('start');
+const stopButton = get('stop');
+const takeButton = get('take');
+const filterButtons = document.querySelectorAll('[data-filter]');
+const cameraState = get('camera-state');
+const standby = get('standby');
+const standbyMessage = get('standby-message');
+const status = get('status');
+const countdown = get('countdown');
+const spokenCountdown = get('spoken-countdown');
+const flash = get('flash');
+const strip = get('strip');
+const emptyStrip = get('empty-strip');
+const resultMessage = get('result-message');
+const download = get('download');
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const photoCount = 4;
+const popColors = [[28, 17, 69], [169, 28, 118], [250, 87, 97], [255, 209, 67], [255, 245, 180]];
+let camera = null;
+let capture = null;
+let filter = 'none';
+let animationFrame = 0;
+let flashTimer = 0;
+let stripUrl = '';
+
+// Keep the controls and the visible preview in sync with the current camera session.
+function updateControls() {
+  const live = Boolean(camera?.ready);
+  startButton.disabled = Boolean(camera);
+  stopButton.disabled = !camera;
+  takeButton.disabled = !live || Boolean(capture);
+  cameraState.textContent = live ? 'Camera on' : camera ? 'Starting camera' : 'Camera off';
+  cameraState.dataset.live = String(live);
+  standbyMessage.textContent = camera ? 'Waiting for camera…' : 'Camera is off';
+  standby.hidden = live;
+  preview.hidden = !live;
+}
+
+// Edit the red, green and blue values of each pixel. Leave its opacity alone.
+function applyFilter() {
+  if (filter === 'none') return;
+  const frame = previewContext.getImageData(0, 0, preview.width, preview.height);
+  const pixels = frame.data;
+  for (let i = 0; i < pixels.length; i += 4) {
+    const red = pixels[i];
+    const green = pixels[i + 1];
+    const blue = pixels[i + 2];
+    const light = .2126 * red + .7152 * green + .0722 * blue;
+    switch (filter) {
+      case 'mono':
+        pixels[i] = pixels[i + 1] = pixels[i + 2] = light;
+        break;
+      case 'sepia':
+        pixels[i] = .393 * red + .769 * green + .189 * blue;
+        pixels[i + 1] = .349 * red + .686 * green + .168 * blue;
+        pixels[i + 2] = .272 * red + .534 * green + .131 * blue;
+        break;
+      case 'pop': {
+        // Map five brightness bands to a high-contrast poster palette.
+        const color = popColors[Math.min(4, Math.floor(light * 5 / 256))];
+        pixels[i] = color[0];
+        pixels[i + 1] = color[1];
+        pixels[i + 2] = color[2];
+        break;
+      }
+      case 'negative':
+        pixels[i] = 255 - red;
+        pixels[i + 1] = 255 - green;
+        pixels[i + 2] = 255 - blue;
+        break;
+    }
+  }
+  previewContext.putImageData(frame, 0, 0);
+}
+
+// Crop the center of either a portrait or landscape feed to 4:3.
+// Flip the drawing coordinates horizontally so both the preview and photos are mirrored.
+function drawFrame() {
+  if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || !video.videoWidth || !video.videoHeight) return false;
+  const ratio = preview.width / preview.height;
+  const width = Math.min(video.videoWidth, video.videoHeight * ratio);
+  const height = width / ratio;
+  previewContext.save();
+  previewContext.translate(preview.width, 0);
+  previewContext.scale(-1, 1);
+  previewContext.drawImage(video, (video.videoWidth - width) / 2, (video.videoHeight - height) / 2,
+    width, height, 0, 0, preview.width, preview.height);
+  previewContext.restore();
+  applyFilter();
+  return true;
+}
+
+// Render while this camera session is current. Check for a real frame before enabling capture.
+function render(session) {
+  if (camera !== session) return;
+  if (drawFrame() && !session.ready) {
+    session.ready = true;
+    status.textContent = 'Camera ready. Choose a filter or take four photos.';
+    updateControls();
+  }
+  animationFrame = requestAnimationFrame(() => render(session));
+}
+
+// Immediately release every track and cancel a partial strip. A finished strip stays downloadable.
+function stopCamera(message = 'Camera stopped.', focusStart = false) {
+  const session = camera;
+  camera = null;
+  capture?.abort();
+  capture = null;
+  cancelAnimationFrame(animationFrame);
+  clearTimeout(flashTimer);
+  session?.stream?.getTracks().forEach((track) => track.stop());
+  video.pause();
+  video.srcObject = null;
+  previewContext.clearRect(0, 0, preview.width, preview.height);
+  countdown.hidden = true;
+  spokenCountdown.textContent = '';
+  flash.hidden = true;
+  updateControls();
+  status.textContent = message;
+  if (focusStart) startButton.focus();
+}
+
+// Explain how to recover when permission is denied or the camera cannot be opened.
+function cameraError(error) {
+  if (['NotAllowedError', 'PermissionDeniedError', 'SecurityError'].includes(error.name)) {
+    return 'Camera access is blocked. Open your browser’s camera permissions and allow camera access, then reopen this page and select Start camera. If it is still blocked, allow your browser to use the camera in your device settings.';
+  }
+  if (error.name === 'NotFoundError') return 'No camera was found. Connect or enable a camera, then select Start camera.';
+  return 'The camera could not start. Close other apps that are using it, check your device’s camera settings, then try again.';
+}
+
+// Ask for camera access only when Start is pressed. A late permission grant is discarded
+// if Stop was pressed while the browser was waiting for the user's answer.
+async function startCamera() {
+  if (camera) return;
+  if (!navigator.mediaDevices?.getUserMedia) {
+    status.textContent = 'Camera access is unavailable here. Open the downloaded HTML directly in Chrome or Edge, or open it on an HTTPS page in a browser that supports camera access.';
+    return;
+  }
+  const session = { stream: null, ready: false };
+  camera = session;
+  const moveFocus = document.activeElement === startButton;
+  updateControls();
+  if (moveFocus) stopButton.focus();
+  status.textContent = 'Allow camera access in your browser if prompted.';
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: false, video: { facingMode: 'user', width: { ideal: 960 }, height: { ideal: 720 } }
+    });
+    if (camera !== session) {
+      stream.getTracks().forEach((track) => track.stop());
+      return;
+    }
+    session.stream = stream;
+    stream.getVideoTracks().forEach((track) => {
+      track.addEventListener('ended', () => {
+        if (camera === session) stopCamera('The camera disconnected. Reconnect it and select Start camera.', document.activeElement === stopButton);
+      }, { once: true });
+    });
+    video.srcObject = stream;
+    await video.play();
+    render(session);
+  } catch (error) {
+    if (camera === session) stopCamera(cameraError(error), document.activeElement === stopButton);
+  }
+}
+
+// Wait between countdown numbers. Stopping the camera clears the timer immediately.
+function wait(milliseconds, signal) {
+  return new Promise((resolve, reject) => {
+    if (signal.aborted) {
+      reject(signal.reason);
+      return;
+    }
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', cancel);
+      resolve();
+    }, milliseconds);
+    function cancel() {
+      clearTimeout(timer);
+      reject(signal.reason);
+    }
+    signal.addEventListener('abort', cancel, { once: true });
+  });
+}
+
+// Show one brief shutter flash per snapshot unless the system requests reduced motion.
+function showFlash() {
+  if (reducedMotion.matches) return;
+  flash.hidden = false;
+  flashTimer = setTimeout(() => { flash.hidden = true; }, 90);
+}
+
+// Use a single canvas with even margins to stack the four filtered snapshots.
+// The PNG is encoded locally, and a temporary browser URL powers the download link.
+async function takePhotos() {
+  if (!camera?.ready || capture) return;
+  const sequence = new AbortController();
+  const { signal } = sequence;
+  capture = sequence;
+  const moveFocus = document.activeElement === takeButton;
+  updateControls();
+  if (moveFocus) stopButton.focus();
+
+  const margin = 24;
+  const output = document.createElement('canvas');
+  output.width = preview.width + margin * 2;
+  output.height = preview.height * photoCount + margin * (photoCount + 1);
+  const outputContext = output.getContext('2d');
+  outputContext.fillStyle = '#fffaf2';
+  outputContext.fillRect(0, 0, output.width, output.height);
+
+  try {
+    for (let shot = 0; shot < photoCount; shot += 1) {
+      status.textContent = 'Taking photo ' + (shot + 1) + ' of ' + photoCount + '.';
+      countdown.hidden = false;
+      for (let seconds = 3; seconds >= 1; seconds -= 1) {
+        countdown.textContent = seconds;
+        spokenCountdown.textContent = 'Photo ' + (shot + 1) + ': ' + seconds;
+        await wait(1000, signal);
+      }
+      if (!drawFrame()) throw new Error('Camera frame unavailable');
+      outputContext.drawImage(preview, margin, margin + shot * (preview.height + margin));
+      countdown.hidden = true;
+      spokenCountdown.textContent = '';
+      showFlash();
+      if (shot < photoCount - 1) await wait(550, signal);
+    }
+
+    const blob = await new Promise((resolve) => output.toBlob(resolve, 'image/png'));
+    if (signal.aborted) return;
+    if (!blob) throw new Error('PNG encoding failed');
+    if (stripUrl) URL.revokeObjectURL(stripUrl);
+    stripUrl = URL.createObjectURL(blob);
+    strip.src = stripUrl;
+    strip.hidden = false;
+    emptyStrip.hidden = true;
+    resultMessage.hidden = true;
+    download.href = stripUrl;
+    download.removeAttribute('aria-disabled');
+    status.textContent = 'All four photos taken. Your PNG strip is ready to download.';
+  } catch (error) {
+    if (!signal.aborted) status.textContent = 'The strip could not be finished. Check the preview and select Take 4 photos to try again.';
+  } finally {
+    if (capture === sequence) {
+      capture = null;
+      countdown.hidden = true;
+      spokenCountdown.textContent = '';
+      updateControls();
+    }
+  }
+}
+
+// Connect native keyboard-accessible controls and release the camera when leaving the page.
+startButton.addEventListener('click', startCamera);
+stopButton.addEventListener('click', () => {
+  stopCamera(capture ? 'Camera stopped. Photo sequence canceled.' : 'Camera stopped.', true);
+});
+takeButton.addEventListener('click', takePhotos);
+filterButtons.forEach((button) => {
+  button.addEventListener('click', () => {
+    filter = button.dataset.filter;
+    filterButtons.forEach((choice) => choice.setAttribute('aria-pressed', String(choice === button)));
+  });
+});
+window.addEventListener('pagehide', () => {
+  // Keep a finished strip available if the browser restores this page from its back cache.
+  if (camera) stopCamera();
+});
+</script>
+</body>
+</html>
