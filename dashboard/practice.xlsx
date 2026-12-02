@@ -1,33 +1,474 @@
-<h2>Summary</h2>
-<table border="1" cellpadding="6" cellspacing="0">
-  <thead>
-    <tr><th>Column</th><th>Rows</th><th>Total</th><th>Average</th><th>Highest</th><th>Highest month</th></tr>
-  </thead>
-  <tbody>
-    <tr><td>Tacos</td><td>12</td><td>20,855.00</td><td>1,737.92</td><td>2,585.00</td><td>July</td></tr>
-    <tr><td>Burritos</td><td>12</td><td>11,380.00</td><td>948.33</td><td>1,310.00</td><td>July</td></tr>
-    <tr><td>Drinks</td><td>12</td><td>15,540.00</td><td>1,295.00</td><td>2,175.00</td><td>July</td></tr>
-    <tr><td>Tips</td><td>12</td><td>13,813.75</td><td>1,151.15</td><td>1,736.50</td><td>July</td></tr>
-  </tbody>
-</table>
+<!DOCTYPE html>
+<!--
+  Spreadsheet Dashboard
+  v1.1 - SheetJS 0.20.3 from official CDN; five-color chart and big-number palette
+  v1.0 - initial build
 
-<h2>Data</h2>
-<table border="1" cellpadding="6" cellspacing="0">
-  <thead>
-    <tr><th>Month</th><th>Tacos</th><th>Burritos</th><th>Drinks</th><th>Tips</th></tr>
-  </thead>
-  <tbody>
-    <tr><td>January</td><td>1,040</td><td>620</td><td>710</td><td>$685.50</td></tr>
-    <tr><td>February</td><td>1,125</td><td>665</td><td>760</td><td>$734.25</td></tr>
-    <tr><td>March</td><td>1,380</td><td>790</td><td>925</td><td>$896.75</td></tr>
-    <tr><td>April</td><td>1,625</td><td>920</td><td>1,160</td><td>$1,068.50</td></tr>
-    <tr><td>May</td><td>1,960</td><td>1,045</td><td>1,450</td><td>$1,294.25</td></tr>
-    <tr><td>June</td><td>2,310</td><td>1,185</td><td>1,830</td><td>$1,518.75</td></tr>
-    <tr><td>July</td><td>2,585</td><td>1,310</td><td>2,175</td><td>$1,736.50</td></tr>
-    <tr><td>August</td><td>2,470</td><td>1,265</td><td>2,060</td><td>$1,659.25</td></tr>
-    <tr><td>September</td><td>2,085</td><td>1,110</td><td>1,535</td><td>$1,387.75</td></tr>
-    <tr><td>October</td><td>1,760</td><td>985</td><td>1,240</td><td>$1,174.50</td></tr>
-    <tr><td>November</td><td>1,320</td><td>775</td><td>890</td><td>$865.25</td></tr>
-    <tr><td>December</td><td>1,195</td><td>710</td><td>805</td><td>$792.50</td></tr>
-  </tbody>
-</table>
+  LIBRARIES (loaded from a CDN, each pinned to an exact version):
+  1. Chart.js  v4.4.1  - https://cdn.jsdelivr.net/npm/chart.js@4.4.1 (jsDelivr)
+                         Draws the bar chart and the line chart.
+  2. SheetJS   v0.20.3 - https://cdn.sheetjs.com/xlsx-0.20.3/ (SheetJS's own CDN)
+                         Reads Excel (.xlsx) files, and CSV files too.
+
+  PRIVACY: Your file is read in the browser only. Nothing is uploaded anywhere.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spreadsheet Dashboard</title>
+
+<style>
+  /* v1.0 - Colors live in variables so light and dark mode are easy to switch. */
+  :root {
+    --bg: #f5f6f8; --card: #ffffff; --text: #1b1f27; --muted: #5b6472;
+    --border: #d5d9e0; --accent: #2563eb; --accent-text: #ffffff;
+    --line: #0d9488; --focus: #f59e0b;
+    /* Chart and big-number palette */
+    --c1: #264653; --c2: #2a9d8f; --c3: #e9c46a; --c4: #f4a261; --c5: #e76f51;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12151b; --card: #1c2029; --text: #eef0f4; --muted: #a3acba;
+      --border: #343b48; --accent: #5b8cff; --accent-text: #0b1020;
+      --line: #2dd4bf; --focus: #fbbf24;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 1.6rem; margin: 8px 0 4px; }
+  h2 { font-size: 1.1rem; margin: 0 0 12px; }
+  .privacy { color: var(--muted); margin: 0 0 16px; font-size: .95rem; }
+
+  /* Keyboard focus must always be clearly visible. */
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 12px; padding: 16px; margin-bottom: 16px;
+  }
+
+  /* The drag-and-drop area, which is also a button. */
+  .dropzone {
+    border: 2px dashed var(--border); border-radius: 12px; padding: 24px 16px;
+    text-align: center; cursor: pointer; background: var(--card);
+  }
+  .dropzone.dragover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--card)); }
+  .dropzone p { margin: 4px 0; }
+  .btn {
+    display: inline-block; margin-top: 8px; padding: 10px 18px; border: 0; border-radius: 8px;
+    background: var(--accent); color: var(--accent-text); font: inherit; font-weight: 600; cursor: pointer;
+  }
+  .hint { color: var(--muted); font-size: .9rem; }
+
+  /* Column pickers */
+  .pickers { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+  label { display: block; font-weight: 600; margin-bottom: 4px; }
+  select {
+    width: 100%; padding: 10px; font: inherit; color: var(--text);
+    background: var(--card); border: 1px solid var(--border); border-radius: 8px;
+  }
+
+  /* Four big numbers */
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 16px; padding: 0; list-style: none; }
+  .stat { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  /* Each big number gets its own palette color as a thick left edge. */
+  .stat:nth-child(1) { border-left: 8px solid var(--c1); }
+  .stat:nth-child(2) { border-left: 8px solid var(--c2); }
+  .stat:nth-child(3) { border-left: 8px solid var(--c3); }
+  .stat:nth-child(4) { border-left: 8px solid var(--c4); }
+  .stat .name { color: var(--muted); font-size: .9rem; }
+  .stat .num { font-size: 2rem; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+  .stat .sub { color: var(--muted); font-size: .9rem; overflow-wrap: anywhere; min-height: 1.4em; }
+
+  /* Charts */
+  .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+  .chart-box { position: relative; height: 320px; }
+
+  /* Table: scrolls inside its own box so the page never gets wider than the screen. */
+  .table-scroll { max-height: 420px; overflow: auto; border: 1px solid var(--border); border-radius: 8px; }
+  table { border-collapse: collapse; width: 100%; font-size: .95rem; }
+  caption { text-align: left; padding: 8px 0; color: var(--muted); caption-side: top; }
+  th, td { padding: 8px 12px; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  thead th { position: sticky; top: 0; background: var(--card); z-index: 1; }
+  td.numeric { text-align: right; font-variant-numeric: tabular-nums; }
+
+  .status { min-height: 1.5em; margin: 8px 0; }
+  .status.error { color: #dc2626; font-weight: 600; }
+  [hidden] { display: none !important; }
+  .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  @media (max-width: 480px) {
+    .stat .num { font-size: 1.6rem; }
+    .chart-box { height: 260px; }
+  }
+</style>
+</head>
+
+<body>
+<div class="wrap">
+  <header>
+    <h1>Spreadsheet Dashboard</h1>
+    <!-- Required privacy line -->
+    <p class="privacy">Your file never leaves this computer. Everything is processed right here in your browser.</p>
+  </header>
+
+  <main>
+    <!-- ===== Step 1: choose a file ===== -->
+    <section aria-labelledby="load-title">
+      <h2 id="load-title" class="visually-hidden">Load a spreadsheet</h2>
+
+      <!-- Acts like a button: Enter or Space opens the file picker, and files can be dropped on it. -->
+      <div id="dropzone" class="dropzone" role="button" tabindex="0"
+           aria-label="Choose a CSV or Excel file, or drag one here">
+        <p><strong>Drag a CSV or Excel (.xlsx) file here</strong></p>
+        <p class="hint">or</p>
+        <span class="btn">Choose a file</span>
+      </div>
+      <input id="file-input" type="file" accept=".csv,.xlsx,.xls,text/csv" hidden aria-label="Choose a CSV or Excel file">
+
+      <!-- Screen readers hear changes in this area; it also shows errors. -->
+      <div id="status" class="status" role="status" aria-live="polite"></div>
+    </section>
+
+    <!-- ===== Everything below appears only after a file loads ===== -->
+    <div id="dashboard" hidden>
+
+      <section class="card" aria-labelledby="pick-title">
+        <h2 id="pick-title">Choose your columns</h2>
+        <div class="pickers">
+          <div>
+            <label for="label-col">Labels column</label>
+            <select id="label-col"></select>
+          </div>
+          <div>
+            <label for="value-col">Numbers column</label>
+            <select id="value-col"></select>
+          </div>
+        </div>
+        <p id="pick-note" class="hint" style="margin-bottom:0"></p>
+      </section>
+
+      <section aria-labelledby="stats-title">
+        <h2 id="stats-title" class="visually-hidden">Summary numbers</h2>
+        <ul class="stats">
+          <li class="stat"><div class="name">Rows</div><div class="num" id="stat-rows">–</div><div class="sub" id="stat-rows-sub"></div></li>
+          <li class="stat"><div class="name">Total</div><div class="num" id="stat-total">–</div><div class="sub"></div></li>
+          <li class="stat"><div class="name">Average</div><div class="num" id="stat-avg">–</div><div class="sub"></div></li>
+          <li class="stat"><div class="name">Highest</div><div class="num" id="stat-max">–</div><div class="sub" id="stat-max-label"></div></li>
+        </ul>
+      </section>
+
+      <section class="charts" aria-label="Charts">
+        <div class="card">
+          <h2>Bar chart</h2>
+          <div class="chart-box"><canvas id="bar-canvas" role="img" aria-label="Bar chart"></canvas></div>
+        </div>
+        <div class="card">
+          <h2>Line chart</h2>
+          <div class="chart-box"><canvas id="line-canvas" role="img" aria-label="Line chart"></canvas></div>
+        </div>
+      </section>
+      <p id="chart-note" class="hint"></p>
+
+      <section class="card" aria-labelledby="table-title">
+        <h2 id="table-title">Data</h2>
+        <!-- tabindex lets keyboard users scroll the table with the arrow keys. -->
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Data table, scrollable">
+          <table id="data-table">
+            <caption id="table-caption"></caption>
+            <thead></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<!-- Libraries, each pinned to an exact version (see the comment at the top). -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script type="text/javascript" src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+
+<script>
+// v1.0 - initial build
+(function () {
+  'use strict';
+
+  // ---------- Limits that keep the page fast with very big files ----------
+  var MAX_CHART_POINTS = 200;   // charts show at most this many rows
+  var MAX_TABLE_ROWS   = 500;   // the table shows at most this many rows
+
+  // ---------- Remember the page elements we need ----------
+  var $ = function (id) { return document.getElementById(id); };
+  var dropzone = $('dropzone'), fileInput = $('file-input'), statusEl = $('status');
+  var dashboard = $('dashboard'), labelSel = $('label-col'), valueSel = $('value-col');
+
+  // ---------- State: the loaded spreadsheet and the two live charts ----------
+  var headers = [];   // list of column names
+  var rows = [];      // list of rows; each row is a list of cell values
+  var barChart = null, lineChart = null;
+
+  // ---------- Small helpers ----------
+
+  // Show a message under the file box. isError turns it red.
+  function setStatus(msg, isError) {
+    statusEl.textContent = msg;
+    statusEl.className = 'status' + (isError ? ' error' : '');
+  }
+
+  // Turn a cell into a number, or null if it is not one.
+  // Handles things like "1,234.50", "$99", "45%" and real numbers.
+  function toNumber(v) {
+    if (typeof v === 'number') return isFinite(v) ? v : null;
+    if (v === null || v === undefined) return null;
+    var s = String(v).trim().replace(/[\s,$€£%]/g, '');
+    if (s === '' || isNaN(Number(s))) return null;
+    return Number(s);
+  }
+
+  // Format a number for display, with thousands separators and up to 2 decimals.
+  function fmt(n) {
+    return n.toLocaleString(undefined, { maximumFractionDigits: 2 });
+  }
+
+  // Turn any cell into text for display.
+  function cellText(v) {
+    if (v === null || v === undefined) return '';
+    if (v instanceof Date) return v.toLocaleDateString();
+    return String(v);
+  }
+
+  // ---------- Reading a file ----------
+
+  // Read the chosen file in the browser, hand it to SheetJS, then build the dashboard.
+  function handleFile(file) {
+    if (!file) return;
+    if (typeof XLSX === 'undefined') {
+      setStatus('The spreadsheet reader could not load. Check your internet connection and reload the page.', true);
+      return;
+    }
+    var reader = new FileReader();
+    reader.onerror = function () { setStatus('Could not read that file.', true); };
+    reader.onload = function (e) {
+      try {
+        // SheetJS reads both Excel and CSV from the raw bytes. cellDates keeps dates as dates.
+        var wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array', cellDates: true });
+        var sheet = wb.Sheets[wb.SheetNames[0]];            // use the first sheet
+        var grid = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: null, blankrows: false });
+        if (grid.length < 2) { setStatus('That file has no data rows.', true); return; }
+        loadGrid(grid, file.name);
+      } catch (err) {
+        setStatus('Sorry, that file could not be read. Is it a CSV or Excel file?', true);
+      }
+    };
+    reader.readAsArrayBuffer(file);  // read locally; nothing is sent anywhere
+  }
+
+  // Split the grid into a header row and data rows, then fill the dropdowns.
+  function loadGrid(grid, fileName) {
+    var width = grid.reduce(function (m, r) { return Math.max(m, r.length); }, 0);
+    var seen = {};
+    // First row = column names. Blank or repeated names get fixed so each is unique.
+    headers = [];
+    for (var c = 0; c < width; c++) {
+      var name = grid[0][c] == null || String(grid[0][c]).trim() === '' ? 'Column ' + (c + 1) : String(grid[0][c]).trim();
+      if (seen[name]) { seen[name]++; name = name + ' (' + seen[name] + ')'; } else { seen[name] = 1; }
+      headers.push(name);
+    }
+    rows = grid.slice(1);
+
+    // Fill both dropdowns with the column names.
+    [labelSel, valueSel].forEach(function (sel) {
+      sel.innerHTML = '';
+      headers.forEach(function (h, i) {
+        var o = document.createElement('option');
+        o.value = i; o.textContent = h;
+        sel.appendChild(o);
+      });
+    });
+
+    // Smart defaults: numbers = first mostly-numeric column; labels = first other column.
+    var numericCols = headers.map(function (_, i) { return numericShare(i) >= 0.6; });
+    var valIdx = numericCols.indexOf(true);
+    if (valIdx < 0) valIdx = headers.length > 1 ? 1 : 0;
+    var labIdx = 0;
+    for (var i = 0; i < headers.length; i++) { if (i !== valIdx) { labIdx = i; break; } }
+    labelSel.value = labIdx;
+    valueSel.value = valIdx;
+
+    dashboard.hidden = false;
+    setStatus('Loaded "' + fileName + '": ' + rows.length + ' rows, ' + headers.length + ' columns.');
+    renderTable();   // the table shows every column, so it only changes when a file loads
+    update();
+  }
+
+  // What share of a column's cells are numbers? (used for the default pick)
+  function numericShare(col) {
+    var filled = 0, nums = 0;
+    rows.forEach(function (r) {
+      if (r[col] !== null && r[col] !== undefined && r[col] !== '') {
+        filled++;
+        if (toNumber(r[col]) !== null) nums++;
+      }
+    });
+    return filled ? nums / filled : 0;
+  }
+
+  // ---------- Updating the numbers and charts ----------
+
+  // Runs on file load and whenever a dropdown changes.
+  function update() {
+    var lc = Number(labelSel.value), vc = Number(valueSel.value);
+    var labels = [], values = [], skipped = 0;
+
+    // Keep only rows whose chosen "numbers" cell really is a number.
+    rows.forEach(function (r, i) {
+      var n = toNumber(r[vc]);
+      if (n === null) { skipped++; return; }
+      var t = cellText(r[lc]);
+      labels.push(t === '' ? 'Row ' + (i + 1) : t);
+      values.push(n);
+    });
+
+    // Friendly warnings under the dropdowns.
+    var note = '';
+    if (!values.length) note = 'No numbers found in "' + headers[vc] + '". Try picking a different Numbers column.';
+    else if (skipped) note = skipped + ' row' + (skipped === 1 ? ' was' : 's were') + ' skipped because "' + headers[vc] + '" is not a number there.';
+    $('pick-note').textContent = note;
+
+    // Four big numbers.
+    if (values.length) {
+      var total = values.reduce(function (a, b) { return a + b; }, 0);
+      var maxI = 0;
+      values.forEach(function (v, i) { if (v > values[maxI]) maxI = i; });
+      $('stat-rows').textContent = fmt(values.length);
+      $('stat-rows-sub').textContent = skipped ? 'of ' + fmt(rows.length) + ' in the file' : 'with a number';
+      $('stat-total').textContent = fmt(total);
+      $('stat-avg').textContent = fmt(total / values.length);
+      $('stat-max').textContent = fmt(values[maxI]);
+      $('stat-max-label').textContent = labels[maxI];
+    } else {
+      ['stat-rows', 'stat-total', 'stat-avg', 'stat-max'].forEach(function (id) { $(id).textContent = '–'; });
+      $('stat-rows-sub').textContent = ''; $('stat-max-label').textContent = '';
+    }
+
+    // Charts show the first MAX_CHART_POINTS rows so they stay readable.
+    var shownLabels = labels.slice(0, MAX_CHART_POINTS), shownValues = values.slice(0, MAX_CHART_POINTS);
+    $('chart-note').textContent = values.length > MAX_CHART_POINTS
+      ? 'Charts show the first ' + MAX_CHART_POINTS + ' of ' + fmt(values.length) + ' rows. The numbers above use all of them.' : '';
+    drawCharts(shownLabels, shownValues, headers[lc], headers[vc]);
+  }
+
+  // Draw (or redraw) both charts.
+  function drawCharts(labels, values, labelName, valueName) {
+    if (typeof Chart === 'undefined') { setStatus('The chart library could not load. Check your internet connection and reload.', true); return; }
+
+    // Read theme colors so chart text matches light or dark mode.
+    var css = getComputedStyle(document.documentElement);
+    var text = css.getPropertyValue('--text').trim(), grid = css.getPropertyValue('--border').trim();
+    // The five palette colors, repeated across the bars and points in order.
+    var palette = ['--c1', '--c2', '--c3', '--c4', '--c5'].map(function (v) { return css.getPropertyValue(v).trim(); });
+    var colorAt = function (i) { return palette[i % palette.length]; };
+    var barColors = values.map(function (_, i) { return colorAt(i); });
+
+    // Shared look for both charts.
+    function options() {
+      return {
+        responsive: true, maintainAspectRatio: false, animation: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { title: { display: true, text: labelName, color: text }, ticks: { color: text, maxRotation: 60, autoSkip: true }, grid: { color: grid } },
+          y: { title: { display: true, text: valueName, color: text }, ticks: { color: text }, grid: { color: grid }, beginAtZero: true }
+        }
+      };
+    }
+
+    // Throw away the old charts before making new ones.
+    if (barChart) barChart.destroy();
+    if (lineChart) lineChart.destroy();
+
+    barChart = new Chart($('bar-canvas'), {
+      type: 'bar',
+      data: { labels: labels, datasets: [{ label: valueName, data: values, backgroundColor: barColors }] },
+      options: options()
+    });
+    lineChart = new Chart($('line-canvas'), {
+      type: 'line',
+      data: { labels: labels, datasets: [{ label: valueName, data: values, borderColor: palette[1], backgroundColor: barColors, pointBackgroundColor: barColors, pointBorderColor: barColors, tension: 0.2, pointRadius: values.length > 60 ? 0 : 3 }] },
+      options: options()
+    });
+
+    // Screen-reader description of what the charts show.
+    var desc = ' of ' + valueName + ' by ' + labelName + ', ' + values.length + ' points.';
+    $('bar-canvas').setAttribute('aria-label', 'Bar chart' + desc);
+    $('line-canvas').setAttribute('aria-label', 'Line chart' + desc);
+  }
+
+  // ---------- The plain data table ----------
+  function renderTable() {
+    var thead = document.querySelector('#data-table thead'), tbody = document.querySelector('#data-table tbody');
+    thead.innerHTML = ''; tbody.innerHTML = '';
+
+    // Header row.
+    var tr = document.createElement('tr');
+    headers.forEach(function (h) {
+      var th = document.createElement('th'); th.scope = 'col'; th.textContent = h; tr.appendChild(th);
+    });
+    thead.appendChild(tr);
+
+    // Body rows (textContent is used everywhere so file contents can never run as code).
+    rows.slice(0, MAX_TABLE_ROWS).forEach(function (r) {
+      var row = document.createElement('tr');
+      headers.forEach(function (_, c) {
+        var td = document.createElement('td');
+        td.textContent = cellText(r[c]);
+        if (typeof r[c] === 'number') td.className = 'numeric';
+        row.appendChild(td);
+      });
+      tbody.appendChild(row);
+    });
+    $('table-caption').textContent = rows.length > MAX_TABLE_ROWS
+      ? 'Showing the first ' + MAX_TABLE_ROWS + ' of ' + fmt(rows.length) + ' rows.'
+      : rows.length + ' rows.';
+  }
+
+  // ---------- Wiring up the controls ----------
+
+  // Clicking the box, or pressing Enter/Space on it, opens the file picker.
+  dropzone.addEventListener('click', function () { fileInput.click(); });
+  dropzone.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); }
+  });
+  fileInput.addEventListener('change', function () {
+    handleFile(fileInput.files[0]);
+    fileInput.value = '';  // lets the same file be chosen again later
+  });
+
+  // Dragging: a file can be dropped anywhere on the page. Stopping the default
+  // keeps the browser from opening the file itself.
+  var dragDepth = 0;
+  window.addEventListener('dragenter', function (e) { e.preventDefault(); dragDepth++; dropzone.classList.add('dragover'); });
+  window.addEventListener('dragover', function (e) { e.preventDefault(); });
+  window.addEventListener('dragleave', function (e) { e.preventDefault(); if (--dragDepth <= 0) { dragDepth = 0; dropzone.classList.remove('dragover'); } });
+  window.addEventListener('drop', function (e) {
+    e.preventDefault(); dragDepth = 0; dropzone.classList.remove('dragover');
+    if (e.dataTransfer && e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
+  });
+
+  // Changing either dropdown refreshes the numbers and charts.
+  labelSel.addEventListener('change', update);
+  valueSel.addEventListener('change', update);
+
+  // If the device switches between light and dark mode, redraw so chart text stays readable.
+  if (window.matchMedia) {
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () { if (rows.length) update(); });
+  }
+})();
+</script>
+</body>
+</html>
