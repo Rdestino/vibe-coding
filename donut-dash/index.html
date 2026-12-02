@@ -1,0 +1,469 @@
+<!doctype html>
+<!-- Donut Dash v1.0 — initial build. Libraries: none. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Donut Dash</title>
+<style>
+  :root {
+    color-scheme: light;
+    --ink: #321b29;
+    --cream: #fff9ee;
+    --paper: #fffdf7;
+    --rose: #8a2548;
+    --pink: #f7d4df;
+    --line: #b97688;
+  }
+
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    padding: clamp(.75rem, 3vw, 2rem);
+    background: repeating-linear-gradient(90deg, #f8e4d3 0 32px, #fbead9 32px 64px);
+    color: var(--ink);
+    font: 1rem/1.5 system-ui, sans-serif;
+  }
+  main {
+    width: min(100%, 44rem);
+    margin-inline: auto;
+    padding: clamp(1rem, 4vw, 2.25rem);
+    border: 2px solid var(--ink);
+    border-radius: 1.4rem;
+    background: var(--cream);
+    box-shadow: 0 7px 0 var(--ink);
+  }
+  h1, h2 { font-family: Georgia, serif; line-height: 1; }
+  h1 { margin: .1em 0; font-size: clamp(2.4rem, 10vw, 5.1rem); letter-spacing: -.06em; }
+  h2 { margin: .25em 0; font-size: clamp(2rem, 8vw, 3.2rem); }
+  p { margin: .6rem 0; }
+  button {
+    min-height: 46px;
+    padding: .55rem .95rem;
+    border: 2px solid var(--ink);
+    border-radius: .65rem;
+    background: var(--paper);
+    color: var(--ink);
+    font: inherit;
+    font-weight: 750;
+    cursor: pointer;
+  }
+  button.primary { background: var(--rose); color: white; }
+  button[aria-pressed="true"] { background: var(--pink); box-shadow: inset 0 -4px var(--rose); }
+  button:focus-visible, h2:focus-visible, p[tabindex]:focus-visible {
+    outline: 3px solid #106758;
+    outline-offset: 3px;
+  }
+  #title, #paused, #over { text-align: center; }
+  #title { padding: clamp(1rem, 5vw, 2.5rem) 0; }
+  .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: .75rem; margin-top: 1.1rem; }
+  .best { font-weight: 750; }
+  .pastries {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 1.1rem;
+    margin-bottom: 1.4rem;
+  }
+  .pastry {
+    display: grid;
+    place-items: center;
+    width: clamp(2.3rem, 9vw, 3.4rem);
+    aspect-ratio: 1;
+    border: 3px solid #542839;
+    border-radius: 50%;
+    color: #542839;
+    background: radial-gradient(circle, var(--cream) 0 18%, #b04b65 19% 25%, #f29fba 26% 62%, #b06c42 64%);
+    box-shadow: 0 3px 0 #542839;
+    font-size: 1.25rem;
+    font-weight: 900;
+  }
+  .pastry.burnt {
+    border-radius: 26%;
+    color: white;
+    background: #493039;
+    border-color: #271820;
+    box-shadow: 0 3px 0 #271820;
+  }
+  .pastries .pastry { transform: rotate(-15deg); }
+  .pastries .pastry:nth-child(2) { transform: scale(1.22); }
+  .pastries .pastry:last-child { transform: rotate(15deg); }
+  .bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .6rem; }
+  dl { display: flex; flex-wrap: wrap; gap: .4rem 1.1rem; margin: 0; }
+  dt { font-size: .85rem; font-weight: 750; }
+  dd { margin: 0; font: 700 1.5rem Georgia, serif; }
+  #track {
+    position: relative;
+    height: clamp(13rem, 42vh, 23rem);
+    overflow: hidden;
+    border: 2px solid var(--ink);
+    border-radius: .85rem;
+    margin-top: .75rem;
+    background: repeating-linear-gradient(0deg, transparent 0 29px, #efc3cd 30px 31px), #fbe3e9;
+  }
+  .stripes { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(3, 1fr); }
+  .stripes span + span { border-inline-start: 2px dashed var(--line); }
+  .catch-line { position: absolute; inset-inline: 0; border-top: 2px solid var(--ink); }
+  #falling { position: absolute; inset: 0; }
+  #falling .pastry, #box { position: absolute; transform: translate(-50%, -50%); }
+  #box {
+    width: min(25%, 5rem);
+    height: 1.6rem;
+    border: 3px solid var(--ink);
+    border-radius: .3rem .3rem .65rem .65rem;
+    background: #fff2c7;
+    box-shadow: inset 0 -5px #db9b64;
+  }
+  .lanes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .45rem; margin-top: .65rem; }
+  .lanes button { padding-inline: .2rem; }
+  #prompt { padding: .75rem; border: 2px solid var(--line); border-radius: .65rem; background: var(--paper); }
+  #feedback { min-height: 1.5em; font-weight: 700; }
+  .help { font-size: .92rem; }
+</style>
+</head>
+<body>
+<main>
+  <header id="title">
+    <div class="pastries" aria-hidden="true">
+      <span class="pastry"></span><span class="pastry"></span><span class="pastry burnt">×</span>
+    </div>
+    <h1>Donut Dash</h1>
+    <p>Catch falling donuts and dodge the burnt ones.</p>
+    <p class="best">Best score <span id="title-best">0</span></p>
+    <div class="actions">
+      <button type="button" class="primary" id="play">Play</button>
+      <button type="button" id="play-step" aria-describedby="step-help">Play at your pace</button>
+    </div>
+    <p class="help" id="step-help">Choose your pace to play one donut at a time with text cues.</p>
+  </header>
+
+  <section id="game" aria-label="Donut Dash game" hidden>
+    <div class="bar">
+      <dl>
+        <div><dt>Score</dt><dd id="score">0</dd></div>
+        <div><dt>Lives</dt><dd id="lives">0</dd></div>
+        <div><dt>Best</dt><dd id="best">0</dd></div>
+      </dl>
+      <button type="button" id="pause" aria-keyshortcuts="P">Pause</button>
+    </div>
+    <div id="track" aria-hidden="true">
+      <div class="stripes"><span></span><span></span><span></span></div>
+      <div class="catch-line"></div>
+      <div id="falling"></div>
+      <div id="box"></div>
+    </div>
+    <p id="prompt" tabindex="-1" hidden></p>
+    <div class="lanes" role="group" aria-label="Box lane" aria-describedby="controls">
+      <button type="button" data-lane="0" aria-pressed="false">Left</button>
+      <button type="button" data-lane="1" aria-pressed="true">Middle</button>
+      <button type="button" data-lane="2" aria-pressed="false">Right</button>
+    </div>
+    <div class="actions" id="step-actions" hidden>
+      <button type="button" class="primary" id="advance">Drop donut</button>
+    </div>
+    <p id="feedback" role="status" aria-atomic="true"></p>
+    <p class="help" id="controls"></p>
+  </section>
+
+  <section id="paused" aria-labelledby="pause-title" hidden>
+    <h2 id="pause-title">Paused</h2>
+    <p>Your box and donuts will be here when you resume.</p>
+    <div class="actions"><button type="button" class="primary" id="resume" aria-keyshortcuts="P">Resume</button></div>
+  </section>
+
+  <section id="over" aria-labelledby="over-title" hidden>
+    <h2 id="over-title" tabindex="-1" aria-describedby="result">Game over</h2>
+    <p id="result"></p>
+    <div class="actions">
+      <button type="button" class="primary" id="again">Play again</button>
+      <button type="button" id="menu">Title screen</button>
+    </div>
+  </section>
+</main>
+<script>
+'use strict';
+
+// GAME SETTINGS — edit this block to change the rules, timing, or donut labels.
+// Times are in seconds. The fall ends when a donut reaches the catch line.
+const SETTINGS = {
+  lives: 3,
+  pointsPerDonut: 1,
+  spawnEvery: 1.05,
+  firstDropDelay: 0.35,
+  fallTime: 2.35,
+  fastestFallTime: 1.15,
+  fallTimeDecreasePerPoint: 0.045,
+  burntChance: 0.26,
+  startingLane: 1,
+  startHeightPercent: -12,
+  catchHeightPercent: 84,
+  laneNames: ['Left', 'Middle', 'Right'],
+  donutNames: { fresh: 'Fresh donut', burnt: 'Burnt donut' },
+  storageKey: 'donut-dash.best.v1'
+};
+
+// Look up the page elements once. Each screen stays in the document, but
+// hidden screens are removed from both tab order and the accessibility tree.
+const byId = (id) => document.getElementById(id);
+const screens = { title: byId('title'), game: byId('game'), paused: byId('paused'), over: byId('over') };
+const laneButtons = [...document.querySelectorAll('[data-lane]')];
+const number = new Intl.NumberFormat();
+const state = {
+  screen: 'title',
+  mode: 'timed',
+  lane: SETTINGS.startingLane,
+  score: 0,
+  lives: SETTINGS.lives,
+  best: readBest(),
+  drops: [],
+  nextDrop: null,
+  untilDrop: 0,
+  frame: null,
+  lastFrame: null
+};
+
+// The browser may restrict local storage. Keep a working score in memory
+// in that case, and reject malformed values left in storage.
+function readBest() {
+  try {
+    const value = Number(localStorage.getItem(SETTINGS.storageKey));
+    return Number.isSafeInteger(value) && value >= 0 ? value : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function recordBest() {
+  const stored = readBest();
+  const next = Math.max(state.score, state.best, stored);
+  state.best = next;
+  if (next > stored) {
+    try {
+      localStorage.setItem(SETTINGS.storageKey, String(next));
+    } catch {
+      // The current round and the in-memory best still work.
+    }
+  }
+}
+
+// Update on-screen totals only when they change. The live feedback below
+// combines each catch and its updated total into one announcement.
+function renderScore() {
+  byId('score').textContent = number.format(state.score);
+  byId('lives').textContent = number.format(state.lives);
+  byId('best').textContent = number.format(state.best);
+  byId('title-best').textContent = number.format(state.best);
+}
+
+function showScreen(name, focusTarget) {
+  state.screen = name;
+  for (const [screenName, element] of Object.entries(screens)) {
+    element.hidden = screenName !== name;
+  }
+  focusTarget.focus({ preventScroll: true });
+}
+
+// The same three buttons serve touch, mouse, and keyboard users.
+// aria-pressed and the visible underline identify the current lane.
+function laneCenter(lane) {
+  return 100 * (lane + 0.5) / laneButtons.length;
+}
+
+function moveBox(lane) {
+  state.lane = lane;
+  byId('box').style.left = laneCenter(lane) + '%';
+  laneButtons.forEach((button, index) => {
+    button.setAttribute('aria-pressed', String(index === lane));
+  });
+}
+
+// Both modes pick pastries from the same lane and burnt-donut rules.
+function makeDrop() {
+  return {
+    lane: Math.floor(Math.random() * laneButtons.length),
+    burnt: Math.random() < SETTINGS.burntChance
+  };
+}
+
+// Keep the drop speed fixed when a pastry appears. A higher score makes
+// future pastries fall faster without changing one already on screen.
+function spawnDrop() {
+  const drop = makeDrop();
+  drop.elapsed = 0;
+  drop.duration = Math.max(
+    SETTINGS.fastestFallTime,
+    SETTINGS.fallTime - state.score * SETTINGS.fallTimeDecreasePerPoint
+  );
+  drop.element = document.createElement('span');
+  drop.element.className = drop.burnt ? 'pastry burnt' : 'pastry';
+  drop.element.textContent = drop.burnt ? '×' : '';
+  drop.element.style.left = laneCenter(drop.lane) + '%';
+  drop.element.style.top = SETTINGS.startHeightPercent + '%';
+  byId('falling').append(drop.element);
+  state.drops.push(drop);
+}
+
+// Apply the same scoring in both modes. Missing any pastry is safe.
+// A dark square marked × distinguishes burnt donuts from round fresh ones.
+function resolveDrop(drop) {
+  if (drop.lane !== state.lane) return drop.burnt ? 'Burnt donut dodged.' : 'Donut missed.';
+  if (drop.burnt) {
+    state.lives -= 1;
+    renderScore();
+    return 'Burnt donut caught. Lives left: ' + number.format(state.lives) + '.';
+  }
+  state.score += SETTINGS.pointsPerDonut;
+  recordBest();
+  renderScore();
+  return 'Donut caught. Score: ' + number.format(state.score) + '.';
+}
+
+function finishRound() {
+  stopClock();
+  byId('result').textContent = 'You ran out of lives. Your score was ' +
+    number.format(state.score) + '. Best score: ' + number.format(state.best) + '.';
+  showScreen('over', byId('over-title'));
+}
+
+// In timed play, the animation uses elapsed seconds so refresh rate does
+// not change the speed. Pausing cancels the next frame and clears its timestamp.
+function tick(now) {
+  state.frame = null;
+  if (state.screen !== 'game' || state.mode !== 'timed') return;
+  const seconds = state.lastFrame === null ? 0 : Math.min((now - state.lastFrame) / 1000, 0.1);
+  state.lastFrame = now;
+  state.untilDrop -= seconds;
+  if (state.untilDrop <= 0) {
+    spawnDrop();
+    state.untilDrop += SETTINGS.spawnEvery;
+  }
+
+  const remaining = [];
+  for (const drop of state.drops) {
+    drop.elapsed += seconds;
+    const progress = Math.min(1, drop.elapsed / drop.duration);
+    drop.element.style.top = SETTINGS.startHeightPercent +
+      (SETTINGS.catchHeightPercent - SETTINGS.startHeightPercent) * progress + '%';
+    if (progress < 1) {
+      remaining.push(drop);
+      continue;
+    }
+    drop.element.remove();
+    byId('feedback').textContent = resolveDrop(drop);
+    if (state.lives === 0) {
+      finishRound();
+      return;
+    }
+  }
+  state.drops = remaining;
+  state.frame = requestAnimationFrame(tick);
+}
+
+function stopClock() {
+  if (state.frame !== null) cancelAnimationFrame(state.frame);
+  state.frame = null;
+  state.lastFrame = null;
+}
+
+// In at-your-pace play, announce the lane and donut type before each move.
+// Pressing Drop donut resolves that turn and announces the next pastry.
+function nextPrompt() {
+  state.nextDrop = makeDrop();
+  const kind = state.nextDrop.burnt ? 'burnt' : 'fresh';
+  const message = SETTINGS.donutNames[kind] + ' headed for the ' +
+    SETTINGS.laneNames[state.nextDrop.lane].toLowerCase() + ' lane.';
+  byId('prompt').textContent = message;
+  return message;
+}
+
+function advanceRound() {
+  if (state.screen !== 'game' || state.mode !== 'step') return;
+  const result = resolveDrop(state.nextDrop);
+  if (state.lives === 0) {
+    finishRound();
+    return;
+  }
+  byId('feedback').textContent = result + ' Next up: ' + nextPrompt();
+}
+
+// Reset only the current round, keeping the high score across replays.
+function startRound(mode) {
+  stopClock();
+  state.mode = mode;
+  state.score = 0;
+  state.lives = SETTINGS.lives;
+  state.drops = [];
+  state.untilDrop = SETTINGS.firstDropDelay;
+  byId('falling').replaceChildren();
+  byId('feedback').textContent = '';
+  const step = mode === 'step';
+  byId('track').hidden = step;
+  byId('prompt').hidden = !step;
+  byId('step-actions').hidden = !step;
+  byId('controls').textContent = step
+    ? 'Choose a lane, then press Drop donut. Use the lane buttons or the arrow keys. P pauses the game.'
+    : 'Use Left and Right arrows or tap a lane button. Press P to pause. A square with an × is burnt.';
+  moveBox(SETTINGS.startingLane);
+  renderScore();
+  if (step) nextPrompt();
+  showScreen('game', step ? byId('prompt') : laneButtons[state.lane]);
+  if (!step) state.frame = requestAnimationFrame(tick);
+}
+
+// Pause preserves every falling pastry and requires a deliberate resume.
+// Switching away pauses the game even in the mode without a timer.
+function pauseRound() {
+  if (state.screen !== 'game') return;
+  stopClock();
+  showScreen('paused', byId('resume'));
+}
+
+function resumeRound() {
+  if (state.screen !== 'paused' || document.hidden) return;
+  const step = state.mode === 'step';
+  showScreen('game', step ? byId('prompt') : laneButtons[state.lane]);
+  if (!step) state.frame = requestAnimationFrame(tick);
+}
+
+// Set up the lane labels and native button handlers. Space and Enter
+// activate the focused button through the browser's regular behavior.
+laneButtons.forEach((button, lane) => {
+  button.textContent = SETTINGS.laneNames[lane];
+  button.addEventListener('click', () => moveBox(lane));
+});
+byId('play').addEventListener('click', () => startRound('timed'));
+byId('play-step').addEventListener('click', () => startRound('step'));
+byId('advance').addEventListener('click', advanceRound);
+byId('pause').addEventListener('click', pauseRound);
+byId('resume').addEventListener('click', resumeRound);
+byId('again').addEventListener('click', () => startRound(state.mode));
+byId('menu').addEventListener('click', () => showScreen('title', byId('play')));
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) pauseRound();
+});
+
+// Ignore browser and assistive-technology modifier shortcuts. P is active
+// only while the game or pause screen is showing and ignores a held key.
+document.addEventListener('keydown', (event) => {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  if (event.key.toLowerCase() === 'p' && !event.repeat) {
+    if (state.screen === 'game') pauseRound();
+    else if (state.screen === 'paused') resumeRound();
+    return;
+  }
+  if (state.screen !== 'game' || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+  event.preventDefault();
+  const direction = event.key === 'ArrowLeft' ? -1 : 1;
+  const lane = Math.max(0, Math.min(laneButtons.length - 1, state.lane + direction));
+  moveBox(lane);
+  laneButtons[lane].focus({ preventScroll: true });
+});
+
+byId('box').style.top = SETTINGS.catchHeightPercent + '%';
+document.querySelector('.catch-line').style.top = SETTINGS.catchHeightPercent + '%';
+renderScore();
+</script>
+</body>
+</html>
