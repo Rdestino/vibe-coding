@@ -1,1 +1,358 @@
+<!doctype html>
+<!--
+  v1.0 - Initial build
+  Library: pdf-lib 1.17.1, served by jsDelivr.
+  Source: https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js
+  Purpose: Read, count, copy, stamp, and save PDF pages in the browser.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <title>PDF Toolkit</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      color: #202e35;
+      background: linear-gradient(140deg, #ffe3ee, #fff8fb 52%, #d2f3ed);
+      min-height: 100vh;
+      font: 1rem/1.5 system-ui, sans-serif;
+    }
+    main { width: min(100% - 2rem, 44rem); margin: 0 auto; padding: 2.5rem 0; }
+    h1, h2 { color: #095b58; line-height: 1.13; margin: 0; }
+    h1 { font-size: clamp(2.4rem, 8vw, 4.4rem); letter-spacing: -.055em; }
+    h2 { font-size: 1.25rem; }
+    p { margin: .45rem 0 0; }
+    header { margin-bottom: 1.25rem; }
+    .card {
+      background: white;
+      border: 1px solid #ecd3df;
+      border-radius: 1.4rem;
+      padding: clamp(1rem, 4vw, 1.8rem);
+      box-shadow: 0 1rem 3rem #51455612;
+    }
+    .drop {
+      text-align: center;
+      padding: 1.35rem 1rem;
+      background: #fff1f6;
+      border: 2px dashed #b05177;
+      border-radius: 1rem;
+    }
+    .drop.active { background: #def6f0; border-color: #076560; }
+    section, .stamp { margin-top: 1.35rem; }
+    ol { margin: .7rem 0 0; padding-inline-start: 1.6rem; }
+    li { padding: .55rem 0; }
+    .row, .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; }
+    .row { justify-content: space-between; }
+    .name { flex: 1 1 13rem; min-width: 0; overflow-wrap: anywhere; }
+    .count { display: block; font-size: .9rem; }
+    button, input { font: inherit; }
+    button {
+      min-height: 44px;
+      border: 1px solid transparent;
+      border-radius: .65rem;
+      padding: .5rem .8rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button:disabled { cursor: default; color: #4b5557; background: #edf0ef; }
+    :focus-visible { outline: 3px solid #9d195d; outline-offset: 3px; }
+    .choose { background: #a52962; color: white; margin-top: .8rem; }
+    .move { background: #e1f4ef; color: #084d49; }
+    .remove { background: #ffe1ee; color: #7d214b; }
+    .merge { background: #075d59; color: white; margin-top: 1rem; width: 100%; }
+    label { display: block; font-weight: 700; }
+    input[type="text"] {
+      width: 100%;
+      min-height: 44px;
+      padding: .55rem .7rem;
+      margin-top: .35rem;
+      border: 1px solid #66817e;
+      border-radius: .6rem;
+    }
+    .hint, #status { font-size: .9rem; }
+    #status { min-height: 1.5em; overflow-wrap: anywhere; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>PDF Toolkit</h1>
+      <p>Merge PDFs and add a small text stamp to every page.</p>
+      <p><strong>Your PDF files never leave this computer.</strong></p>
+    </header>
 
+    <div class="card">
+      <div class="drop" id="drop-zone">
+        <h2>Add PDFs</h2>
+        <p>Drag one or more PDFs anywhere onto this page.</p>
+        <button type="button" class="choose" id="choose">Choose PDFs</button>
+        <input type="file" id="files" accept=".pdf,application/pdf" multiple hidden>
+      </div>
+
+      <section aria-labelledby="order-title">
+        <h2 id="order-title">File order</h2>
+        <p id="summary">No PDFs added yet.</p>
+        <ol id="file-list" role="list"></ol>
+      </section>
+
+      <div class="stamp">
+        <label for="stamp">Page stamp (optional)</label>
+        <input type="text" id="stamp" maxlength="80" aria-describedby="stamp-help"
+               placeholder="For example, Draft">
+        <p class="hint" id="stamp-help">Up to 80 characters, in the bottom-right corner of each page.</p>
+      </div>
+
+      <button type="button" class="merge" id="merge" disabled>Merge &amp; Download PDF</button>
+      <p id="status" role="status" aria-atomic="true"></p>
+      <noscript><p>Enable JavaScript to use the PDF Toolkit.</p></noscript>
+    </div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"
+          integrity="sha384-weMABwrltA6jWR8DDe9Jp5blk+tZQh7ugpCsF3JwSA53WZM9/14PjS5LAJNHNjAI"
+          crossorigin="anonymous"></script>
+  <script>
+    // v1.0 - Initial build
+    const pdf = window.PDFLib;
+    const dropZone = document.querySelector('#drop-zone');
+    const picker = document.querySelector('#files');
+    const choose = document.querySelector('#choose');
+    const list = document.querySelector('#file-list');
+    const summary = document.querySelector('#summary');
+    const stamp = document.querySelector('#stamp');
+    const merge = document.querySelector('#merge');
+    const status = document.querySelector('#status');
+
+    // Keep parsed PDFs in memory in the same order they appear on screen.
+    const files = [];
+    let busy = false;
+    let dragDepth = 0;
+
+    // Update the page count and rebuild the keyboard-accessible file controls.
+    function render() {
+      const total = files.reduce((sum, file) => sum + file.pages, 0);
+      summary.textContent = files.length
+        ? `${files.length} ${files.length === 1 ? 'file' : 'files'} · ${total} ${total === 1 ? 'page' : 'pages'}`
+        : 'No PDFs added yet.';
+      choose.disabled = !pdf || busy;
+      merge.disabled = !pdf || busy || files.length === 0;
+
+      list.replaceChildren();
+      files.forEach((file, index) => {
+        const item = document.createElement('li');
+        const row = document.createElement('div');
+        const name = document.createElement('div');
+        const count = document.createElement('span');
+        const actions = document.createElement('div');
+
+        row.className = 'row';
+        name.className = 'name';
+        count.className = 'count';
+        actions.className = 'actions';
+        // Write names as plain text so a filename is never interpreted as HTML.
+        name.textContent = file.name;
+        count.textContent = `${file.pages} ${file.pages === 1 ? 'page' : 'pages'}`;
+        name.append(count);
+
+        for (const [label, direction, unavailable] of [
+          ['Up', -1, index === 0],
+          ['Down', 1, index === files.length - 1],
+          ['Remove', 0, false]
+        ]) {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = direction ? 'move' : 'remove';
+          button.textContent = label;
+          const action = direction ? `Move ${label.toLowerCase()}` : label;
+          button.setAttribute('aria-label', `${action} for file ${index + 1}, ${file.name}`);
+          button.disabled = busy || unavailable;
+          button.addEventListener('click', () => changeOrder(index, direction));
+          actions.append(button);
+        }
+
+        row.append(name, actions);
+        item.append(row);
+        list.append(item);
+      });
+    }
+
+    // Move or remove a file, announce the result, and return focus to the list.
+    function changeOrder(index, direction) {
+      const [file] = files.splice(index, 1);
+      const next = index + direction;
+      if (direction) files.splice(next, 0, file);
+      render();
+
+      status.textContent = direction
+        ? `${file.name} moved to position ${next + 1} of ${files.length}.`
+        : `${file.name} removed.`;
+
+      const row = list.children[Math.min(next, files.length - 1)];
+      const buttons = row?.querySelectorAll('button');
+      const preferred = buttons?.[direction === -1 ? 0 : direction === 1 ? 1 : 2];
+      (preferred && !preferred.disabled ? preferred : row?.querySelector('button:not(:disabled)') || choose).focus();
+    }
+
+    // Read each selected file locally. A broken or locked PDF does not stop the rest.
+    async function addFiles(selection) {
+      if (!pdf || busy || !selection.length) return;
+      const restoreFocus = document.activeElement === choose;
+      const errors = [];
+      let added = 0;
+      busy = true;
+      render();
+      status.textContent = 'Reading PDFs…';
+
+      try {
+        for (const file of selection) {
+          try {
+            const document = await pdf.PDFDocument.load(await file.arrayBuffer());
+            const pages = document.getPageCount();
+            if (pages === 0) {
+              errors.push(`${file.name} has no pages.`);
+              continue;
+            }
+            files.push({ name: file.name, document, pages });
+            added++;
+          } catch (error) {
+            const reason = error instanceof pdf.EncryptedPDFError
+              ? 'is encrypted. Add an unlocked copy.'
+              : 'could not be opened as a PDF.';
+            errors.push(`${file.name} ${reason}`);
+          }
+        }
+      } finally {
+        busy = false;
+        render();
+        status.textContent = [
+          added ? `Added ${added} ${added === 1 ? 'PDF' : 'PDFs'}.` : 'No PDFs added.',
+          ...errors
+        ].join(' ');
+        if (restoreFocus && document.activeElement === document.body) choose.focus();
+      }
+    }
+
+    // Use the same import logic for the file picker and files dropped on the page.
+    choose.addEventListener('click', () => picker.click());
+    picker.addEventListener('change', () => {
+      const selection = Array.from(picker.files);
+      picker.value = ''; // Allow the same file to be selected again.
+      addFiles(selection);
+    });
+
+    // Stop the browser from opening dropped files and show when the drop zone is active.
+    window.addEventListener('dragenter', event => {
+      if (!event.dataTransfer.types.includes('Files')) return;
+      event.preventDefault();
+      dragDepth++;
+      dropZone.classList.toggle('active', Boolean(pdf) && !busy);
+    });
+    window.addEventListener('dragover', event => {
+      if (!event.dataTransfer.types.includes('Files')) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = pdf && !busy ? 'copy' : 'none';
+    });
+    window.addEventListener('dragleave', () => {
+      dragDepth = Math.max(0, dragDepth - 1);
+      if (!dragDepth) dropZone.classList.remove('active');
+    });
+    window.addEventListener('drop', event => {
+      dragDepth = 0;
+      dropZone.classList.remove('active');
+      if (!event.dataTransfer.types.includes('Files')) return;
+      event.preventDefault();
+      addFiles(Array.from(event.dataTransfer.files));
+    });
+
+    // Position the stamp relative to the visible page, including rotated PDFs.
+    function drawStamp(page, message, font) {
+      const { x, y, width, height } = page.getCropBox();
+      const angle = ((page.getRotation().angle % 360) + 360) % 360;
+      const sideways = angle === 90 || angle === 270;
+      const viewWidth = sideways ? height : width;
+      const viewHeight = sideways ? width : height;
+      const margin = Math.min(14, viewWidth / 8, viewHeight / 8);
+      const textWidth = font.widthOfTextAtSize(message, 1);
+      const size = Math.min(9, (viewWidth - 2 * margin) / textWidth,
+                            (viewHeight - 2 * margin) / 2);
+      const rightAlignedX = viewWidth - margin - textWidth * size;
+
+      // Convert the displayed text position back to the PDF's page coordinates.
+      const positions = {
+        0: [rightAlignedX, margin],
+        90: [width - margin, rightAlignedX],
+        180: [width - rightAlignedX, height - margin],
+        270: [margin, height - rightAlignedX]
+      };
+      const [left, bottom] = positions[angle] || positions[0];
+      page.drawText(message, {
+        x: x + left, y: y + bottom, font, size,
+        rotate: pdf.degrees(angle), color: pdf.rgb(.1, .16, .18)
+      });
+    }
+
+    // Copy pages in list order, stamp them, and download a local browser-generated file.
+    merge.addEventListener('click', async () => {
+      if (!pdf || busy || !files.length) return;
+      const message = stamp.value.trim();
+      busy = true;
+      stamp.removeAttribute('aria-invalid');
+      render();
+      status.textContent = 'Building your PDF…';
+
+      try {
+        const output = await pdf.PDFDocument.create();
+        const font = message ? await output.embedFont(pdf.StandardFonts.Helvetica) : null;
+
+        // Check the stamp before copying pages. Helvetica supports common Latin text.
+        if (font) {
+          try {
+            font.encodeText(message);
+          } catch {
+            stamp.setAttribute('aria-invalid', 'true');
+            status.textContent = 'The stamp contains unsupported characters. Try Latin letters, numbers, or common punctuation.';
+            stamp.focus();
+            return;
+          }
+        }
+
+        for (const file of files) {
+          const pages = await output.copyPages(file.document, file.document.getPageIndices());
+          for (const page of pages) {
+            output.addPage(page);
+            if (font) drawStamp(page, message, font);
+          }
+        }
+
+        // The blob URL points to local bytes. Give the browser time to start saving.
+        const bytes = await output.save();
+        const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'merged-pdfs.pdf';
+        document.body.append(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+        status.textContent = `Download started for merged-pdfs.pdf (${output.getPageCount()} pages).`;
+      } catch {
+        status.textContent = 'The PDF could not be created. Try removing a file and merging again.';
+      } finally {
+        busy = false;
+        render();
+        if (document.activeElement === document.body) merge.focus();
+      }
+    });
+
+    // Show a clear message if the pinned library could not load.
+    stamp.addEventListener('input', () => stamp.removeAttribute('aria-invalid'));
+    render();
+    if (!pdf) status.textContent = 'The PDF library could not load. Check your connection and reload the page.';
+  </script>
+</body>
+</html>
