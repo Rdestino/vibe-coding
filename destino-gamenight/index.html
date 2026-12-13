@@ -1,0 +1,1348 @@
+<!doctype html>
+<!-- v1.0 - Initial family scorekeeper. No external libraries. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#153f36">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Destino Game Night Scorekeeper</title>
+
+<style>
+*{box-sizing:border-box}
+
+body{
+  margin:0;
+  background:#f6f3e9;
+  color:#153f36;
+  font:1rem/1.5 system-ui,sans-serif;
+}
+
+main,header{
+  width:min(94%,850px);
+  margin:auto;
+}
+
+header{
+  display:flex;
+  align-items:center;
+  gap:18px;
+  padding:28px 6px;
+}
+
+h1,h2,h3,p{margin:0}
+
+h1{
+  font:bold clamp(2rem,7vw,3.6rem)/1 Georgia;
+  letter-spacing:-.045em;
+}
+
+small{
+  font-weight:800;
+  letter-spacing:.18em;
+  font-size:.75rem;
+}
+
+svg{
+  width:76px;
+  flex:none;
+}
+
+section,main>details{
+  background:white;
+  border:1px solid #d4dcd3;
+  border-radius:20px;
+  padding:clamp(14px,4vw,28px);
+  margin-bottom:16px;
+  box-shadow:0 4px #153f3609;
+}
+
+#last{
+  background:#153f36;
+  color:white;
+  border:none;
+  background-image:radial-gradient(
+    circle at 100% 140%,
+    transparent 90px,
+    #ffffff14 91px 93px,
+    transparent 94px 120px,
+    #ffffff14 121px 123px,
+    transparent 124px
+  );
+}
+
+#last small{color:#ffda79}
+
+h2{
+  font-size:1.45rem;
+  line-height:1.3;
+  margin-bottom:6px;
+}
+
+h3{margin:16px 0 6px}
+
+button,input,select{
+  font:inherit;
+  color:inherit;
+  min-height:46px;
+  padding:10px 12px;
+  border-radius:10px;
+  border:1px solid #92a89d;
+  background:white;
+  max-width:100%;
+}
+
+button,summary{
+  cursor:pointer;
+  font-weight:700;
+}
+
+button:hover,summary:hover{
+  background:#e5f4e9;
+  color:#153f36;
+}
+
+.primary{
+  background:#ffce59;
+  border-color:#e4ad31;
+}
+
+:focus-visible{
+  outline:3px solid #9842cc;
+  outline-offset:3px;
+}
+
+input,select{
+  width:100%;
+  min-width:0;
+}
+
+label{
+  display:block;
+  font-weight:650;
+}
+
+.row,.actions,.pair{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  margin-top:12px;
+}
+
+.pair>*{
+  flex:1;
+  min-width:0;
+}
+
+.actions{
+  flex-wrap:wrap;
+  margin-top:20px;
+}
+
+.actions button{flex:auto}
+
+.row label{
+  flex:1;
+  min-width:0;
+}
+
+.row b{
+  min-width:2ch;
+  text-align:center;
+}
+
+.row output{
+  max-width:30%;
+  font-weight:800;
+  min-width:3ch;
+  text-align:right;
+}
+
+.row input[type=number]{
+  width:30%;
+  max-width:150px;
+}
+
+.row{
+  border-top:1px solid #dee6df;
+  padding-top:10px;
+}
+
+summary{padding:10px 0}
+
+.scroll{overflow:auto}
+
+table{
+  border-collapse:collapse;
+  width:100%;
+  text-align:right;
+  font-variant-numeric:tabular-nums;
+}
+
+td,th{
+  padding:9px;
+  border-bottom:1px solid #d4dcd3;
+}
+
+th:first-child{text-align:left}
+
+tfoot{
+  background:#edf6ef;
+  font-weight:bold;
+}
+
+#status,#warning{
+  margin:10px 4px;
+}
+
+#warning{
+  color:#922c18;
+  font-weight:bold;
+}
+
+h2,label,summary,p,output{
+  overflow-wrap:anywhere;
+}
+
+#board{padding-bottom:18px}
+
+@media(max-width:570px){
+
+  .pair{display:block}
+
+  .pair label{margin-top:12px}
+
+  svg{width:56px}
+
+  header{gap:10px}
+
+  .row{gap:6px}
+
+  button{padding:9px}
+
+}
+</style>
+</head>
+
+<body>
+
+<header>
+
+<svg viewBox="0 0 80 76" aria-hidden="true">
+
+  <g transform="rotate(-14 28 37)">
+
+    <rect
+      x="5"
+      y="7"
+      width="46"
+      height="52"
+      rx="9"
+      fill="#ffce59"
+      stroke="#153f36"
+      stroke-width="3"
+    />
+
+    <circle cx="17" cy="20" r="4"/>
+    <circle cx="28" cy="33" r="4"/>
+    <circle cx="39" cy="46" r="4"/>
+
+  </g>
+
+  <g transform="rotate(12 51 45)" fill="white">
+
+    <rect
+      x="27"
+      y="21"
+      width="48"
+      height="48"
+      rx="10"
+      fill="#153f36"
+      stroke="#f6f3e9"
+      stroke-width="3"
+    />
+
+    <circle cx="39" cy="33" r="4"/>
+    <circle cx="63" cy="33" r="4"/>
+    <circle cx="51" cy="45" r="4"/>
+    <circle cx="39" cy="57" r="4"/>
+    <circle cx="63" cy="57" r="4"/>
+
+  </g>
+
+</svg>
+
+<div>
+  <small>DESTINO FAMILY</small>
+  <h1>Game Night</h1>
+</div>
+
+</header>
+
+<main>
+
+<section id="last" aria-label="Last game"></section>
+
+<p id="warning" role="alert"></p>
+
+<p id="status" role="status"></p>
+
+<section id="panel" aria-labelledby="heading"></section>
+
+<details id="past">
+
+  <summary>Game history</summary>
+
+  <div id="records"></div>
+
+</details>
+
+<details id="install">
+
+  <summary>Put it on your home screen</summary>
+
+  <p>
+    <strong>iPhone</strong> — Open in Safari, tap Share,
+    choose Add to Home Screen, enable Open as Web App
+    if shown, then tap Add.
+  </p>
+
+  <p>
+    <strong>Android</strong> — In Chrome, open the
+    three-dot menu, tap Add to Home screen, then
+    Install or Create shortcut.
+  </p>
+
+  <p>
+    <strong>Laptop</strong> — In Chrome or Edge,
+    click the install icon in the address bar when
+    available, then Install. In Safari on Mac,
+    choose File → Add to Dock.
+  </p>
+
+</details>
+
+<p id="board">
+  Scores stay in this browser on this device.
+  Clearing site data erases them.
+</p>
+
+</main>
+
+<script>
+
+// ======================================================
+// v1.0 - DESTINO GAME NIGHT SCOREKEEPER
+// ======================================================
+
+// EDITABLE STARTING CONTENT
+// Change the blank names to family names if desired.
+// These defaults apply on first use.
+// Returning players get their saved roster.
+
+const defaults = {
+  names: ["", ""],
+  game: "",
+  limit: 10,
+  low: false
+};
+
+// This unique storage name prevents this app from
+// interfering with other apps on the same website.
+
+const key = "destino-gamenight-scorebook";
+
+// This helper finds an HTML element by its ID.
+
+const get = id => document.getElementById(id);
+
+const panel = get("panel");
+
+// This object holds the players, current game,
+// winning rule and completed game history.
+
+let book = {
+  names: [...defaults.names],
+  game: defaults.game,
+  low: defaults.low,
+  active: null,
+  history: []
+};
+
+// ======================================================
+// LOAD PREVIOUSLY SAVED GAMES
+// ======================================================
+
+// Restore both completed games and unfinished scores
+// whenever the page is opened or refreshed.
+// Keep the app usable if browser storage is blocked.
+
+try {
+
+  const saved = JSON.parse(localStorage.getItem(key));
+
+  if (
+    saved &&
+    Array.isArray(saved.history) &&
+    Array.isArray(saved.names)
+  ) {
+    book = saved;
+  }
+
+} catch {
+
+  get("warning").textContent =
+    "Unable to read saved games. Check browser storage.";
+
+}
+
+// ======================================================
+// SAVE GAME INFORMATION
+// ======================================================
+
+// Convert all game information into JSON and save it
+// directly in the current browser on this device.
+
+function save() {
+
+  try {
+
+    localStorage.setItem(key, JSON.stringify(book));
+
+    get("warning").textContent = "";
+
+  } catch {
+
+    get("warning").textContent =
+      "Saving failed. Keep this page open to retain your current scores.";
+
+  }
+
+}
+
+// ======================================================
+// CREATE SAFE HTML ELEMENTS
+// ======================================================
+
+// Player names and game titles are inserted as plain
+// text so they cannot accidentally run HTML or code.
+
+function element(tag, parent, text) {
+
+  const node = document.createElement(tag);
+
+  if (text !== undefined) {
+    node.textContent = text;
+  }
+
+  parent.append(node);
+
+  return node;
+
+}
+
+// This helper creates buttons and connects them
+// to their correct actions and accessibility labels.
+
+function button(parent, text, action, description) {
+
+  const b = element("button", parent, text);
+
+  b.type = "button";
+
+  b.onclick = action;
+
+  if (description) {
+    b.setAttribute("aria-label", description);
+  }
+
+  return b;
+
+}
+
+// ======================================================
+// CALCULATE RUNNING TOTALS
+// ======================================================
+
+// Add every player's points from each saved round.
+// Recalculating from the beginning also makes sure
+// editing a previous round updates the totals.
+
+function totals(g) {
+
+  return g.names.map((_, i) =>
+
+    g.rounds.reduce((sum, r) => sum + r[i], 0)
+
+  );
+
+}
+
+// ======================================================
+// DETERMINE THE WINNER
+// ======================================================
+
+// Check whether the highest or lowest score wins.
+// Find everyone with the winning score so that ties
+// are handled correctly.
+
+function result(g) {
+
+  const scores = totals(g);
+
+  const best = g.low
+    ? Math.min(...scores)
+    : Math.max(...scores);
+
+  const names = g.names.filter(
+    (_, i) => scores[i] === best
+  );
+
+  return (
+    (names.length > 1 ? "Tie · " : "Winner · ") +
+    names.join(" & ") +
+    " · " +
+    best +
+    " pts"
+  );
+
+}
+
+// Create a readable description of a completed game
+// including its name, date and winning rule.
+
+function description(g) {
+
+  return (
+    g.game +
+    " · " +
+    new Date(g.date).toLocaleDateString() +
+    " · " +
+    (g.low ? "Lowest" : "Highest") +
+    " score wins"
+  );
+
+}
+
+// ======================================================
+// SET UP A NEW GAME
+// ======================================================
+
+// Build the setup form and display the saved player
+// names. Adding or removing a player keeps the other
+// names intact.
+
+function setup() {
+
+  panel.innerHTML = `
+    <h2 id="heading" tabindex="-1">New game</h2>
+
+    <form>
+
+      <div class="pair">
+
+        <label>
+          Game name
+          <input
+            id="title"
+            maxlength="60"
+            placeholder="Family game"
+          >
+        </label>
+
+        <label>
+          Winning rule
+          <select id="rule">
+            <option>Highest score wins</option>
+            <option>Lowest score wins</option>
+          </select>
+        </label>
+
+      </div>
+
+      <h3 id="count"></h3>
+
+      <div id="seats"></div>
+
+      <div class="actions">
+
+        <button type="button" id="add">
+          + Add player
+        </button>
+
+        <button class="primary">
+          Start game
+        </button>
+
+      </div>
+
+    </form>
+  `;
+
+  // Restore the previous game name.
+
+  get("title").value = book.game;
+
+  // Save the game name whenever someone changes it.
+
+  get("title").oninput = e => {
+
+    book.game = e.target.value;
+
+    save();
+
+  };
+
+  // Restore the previously selected winning rule.
+
+  get("rule").selectedIndex = Number(book.low);
+
+  get("rule").onchange = e => {
+
+    book.low = e.target.selectedIndex === 1;
+
+    save();
+
+  };
+
+  // Display the number of players out of ten.
+
+  get("count").textContent =
+    "Players · " +
+    book.names.length +
+    " / " +
+    defaults.limit;
+
+  // Create a separate name field for every player.
+
+  book.names.forEach((name, i) => {
+
+    const row = element("div", get("seats"));
+
+    row.className = "row";
+
+    element("b", row, i + 1);
+
+    const input = element("input", row);
+
+    input.id = "seat" + i;
+
+    input.value = name;
+
+    input.maxLength = 32;
+
+    input.required = true;
+
+    input.placeholder = "Player " + (i + 1);
+
+    input.setAttribute(
+      "aria-label",
+      input.placeholder
+    );
+
+    // Automatically save each player's name.
+
+    input.oninput = () => {
+
+      book.names[i] = input.value;
+
+      get("seats")
+        .querySelectorAll("input")
+        .forEach(x => x.setCustomValidity(""));
+
+      save();
+
+    };
+
+    // Allow players to be removed while keeping
+    // at least one player in the game.
+
+    if (book.names.length > 1) {
+
+      button(
+
+        row,
+
+        "Remove",
+
+        () => {
+
+          book.names.splice(i, 1);
+
+          save();
+
+          setup();
+
+          get(
+            "seat" +
+            Math.min(i, book.names.length - 1)
+          ).focus();
+
+        },
+
+        "Remove player " + (i + 1)
+
+      );
+
+    }
+
+  });
+
+  // Hide the Add Player button once the maximum
+  // number of ten players has been reached.
+
+  get("add").hidden =
+    book.names.length >= defaults.limit;
+
+  get("add").onclick = () => {
+
+    book.names.push("");
+
+    save();
+
+    setup();
+
+    get(
+      "seat" + (book.names.length - 1)
+    ).focus();
+
+  };
+
+  // Validate each name before starting the game.
+  // Blank names and duplicate names are prevented.
+
+  panel.querySelector("form").onsubmit = e => {
+
+    e.preventDefault();
+
+    const names = book.names.map(n => n.trim());
+
+    const seen = new Set();
+
+    for (const [i, name] of names.entries()) {
+
+      const normalized = name.toLowerCase();
+
+      if (!name || seen.has(normalized)) {
+
+        const input = get("seat" + i);
+
+        input.setCustomValidity(
+          "Enter a distinct name or nickname for each player."
+        );
+
+        input.reportValidity();
+
+        return;
+
+      }
+
+      seen.add(normalized);
+
+    }
+
+    // Create a new game using the selected players,
+    // game name and winning rule.
+
+    book.names = names;
+
+    book.active = {
+
+      names: [...names],
+
+      game: book.game.trim() || "Family game",
+
+      low: book.low,
+
+      rounds: [],
+
+      draft: names.map(() => ""),
+
+      edit: null
+
+    };
+
+    refresh("Game started.");
+
+  };
+
+}
+
+// ======================================================
+// BUILD THE SCORECARD
+// ======================================================
+
+// The same scrollable scorecard works for ten players
+// on a phone and for previously completed games.
+// Row and column headings help screen readers associate
+// each score with the correct player.
+
+function card(parent, g, editable) {
+
+  const wrap = element("div", parent);
+
+  wrap.className = "scroll";
+
+  wrap.tabIndex = 0;
+
+  wrap.setAttribute("role", "region");
+
+  wrap.setAttribute(
+    "aria-label",
+    "Round scores"
+  );
+
+  const table = element("table", wrap);
+
+  const head = element(
+    "tr",
+    element("thead", table)
+  );
+
+  // Add the round heading and every player's name.
+
+  for (const title of ["Round", ...g.names]) {
+
+    element("th", head, title).scope = "col";
+
+  }
+
+  const body = element("tbody", table);
+
+  // Create a row for each previously saved round.
+
+  g.rounds.forEach((scores, i) => {
+
+    const row = element("tr", body);
+
+    const th = element("th", row);
+
+    th.scope = "row";
+
+    // Allow previous rounds to be corrected
+    // while the current game is still active.
+
+    if (editable && g.edit === null) {
+
+      button(
+
+        th,
+
+        "Edit " + (i + 1),
+
+        () => {
+
+          g.correction = g.rounds[i].map(String);
+
+          g.edit = i;
+
+          refresh("Editing round " + (i + 1));
+
+        },
+
+        "Edit round " + (i + 1)
+
+      );
+
+    } else {
+
+      th.textContent = i + 1;
+
+    }
+
+    scores.forEach(s => element("td", row, s));
+
+  });
+
+  // Display the running total at the bottom.
+
+  const foot = element(
+    "tr",
+    element("tfoot", table)
+  );
+
+  element("th", foot, "Total").scope = "row";
+
+  totals(g).forEach(
+    s => element("td", foot, s)
+  );
+
+}
+
+// ======================================================
+// PLAY A GAME AND ENTER SCORES
+// ======================================================
+
+// Keep new points separate from saved rounds.
+// An edit uses its own copy so canceling an edit
+// restores the original saved scores.
+
+function play(g) {
+
+  const editing = g.edit !== null;
+
+  const number = editing
+    ? g.edit + 1
+    : g.rounds.length + 1;
+
+  element("h2", panel, g.game).id = "heading";
+
+  element(
+
+    "p",
+
+    panel,
+
+    (g.low ? "Lowest" : "Highest") +
+    " score wins"
+
+  );
+
+  const form = element("form", panel);
+
+  element(
+
+    "h3",
+
+    form,
+
+    (editing ? "Edit round " : "Round ") +
+    number
+
+  );
+
+  element(
+
+    "p",
+
+    form,
+
+    "Enter whole points, including negative scores. Use 0 for no points."
+
+  );
+
+  const scores = totals(g);
+
+  // Create a score entry field for every player
+  // and display their current running total.
+
+  const inputs = g.names.map((name, i) => {
+
+    const row = element("div", form);
+
+    row.className = "row";
+
+    const label = element("label", row, name);
+
+    label.htmlFor = "points" + i;
+
+    const input = element("input", row);
+
+    input.id = label.htmlFor;
+
+    input.type = "number";
+
+    input.step = "1";
+
+    input.required = true;
+
+    input.placeholder = "Pts";
+
+    input.value = editing
+      ? g.correction[i]
+      : g.draft[i];
+
+    // Save unfinished score entries automatically.
+
+    input.oninput = () => {
+
+      input.setCustomValidity("");
+
+      (editing ? g.correction : g.draft)[i] =
+        input.value;
+
+      save();
+
+    };
+
+    element(
+
+      "output",
+
+      row,
+
+      "Total " + scores[i]
+
+    ).setAttribute(
+
+      "aria-label",
+
+      name + " saved total"
+
+    );
+
+    return input;
+
+  });
+
+  const actions = element("div", form);
+
+  actions.className = "actions";
+
+  element(
+
+    "button",
+
+    actions,
+
+    editing ? "Save changes" : "Save round"
+
+  ).className = "primary";
+
+  // Save the round after checking that every
+  // player has a valid whole-number score.
+
+  form.onsubmit = e => {
+
+    e.preventDefault();
+
+    const points = inputs.map(
+      input => input.valueAsNumber
+    );
+
+    const invalid = points.findIndex(
+
+      (p, i) =>
+
+        !Number.isSafeInteger(p) ||
+
+        !Number.isSafeInteger(
+
+          scores[i] -
+          (editing ? g.rounds[g.edit][i] : 0) +
+          p
+
+        )
+
+    );
+
+    if (invalid >= 0) {
+
+      inputs[invalid].setCustomValidity(
+        "Use a smaller whole number."
+      );
+
+      inputs[invalid].reportValidity();
+
+      return;
+
+    }
+
+    // Update an existing round or add a new round.
+
+    if (editing) {
+
+      g.rounds[g.edit] = points;
+
+      g.edit = null;
+
+    } else {
+
+      g.rounds.push(points);
+
+      g.draft.fill("");
+
+    }
+
+    refresh("Round " + number + " saved.");
+
+  };
+
+  // Show the appropriate buttons depending on
+  // whether someone is editing or playing.
+
+  if (editing) {
+
+    button(actions, "Cancel edit", () => {
+
+      g.edit = null;
+
+      refresh("Edit canceled.");
+
+    });
+
+  } else if (g.rounds.length) {
+
+    // Finish a game only after the current
+    // round has been saved or cleared.
+
+    button(actions, "Finish game", () => {
+
+      if (
+
+        inputs.some(
+
+          x => x.value !== "" ||
+          x.validity.badInput
+
+        )
+
+      ) {
+
+        get("status").textContent =
+          "Save the current round or clear its entries before finishing.";
+
+        inputs[0].focus();
+
+        return;
+
+      }
+
+      // Ask for confirmation before finishing.
+
+      if (
+
+        !confirm(
+
+          "Finish " +
+          g.game +
+          "? " +
+          result(g)
+
+        )
+
+      ) return;
+
+      // Record the date and save the completed game
+      // at the beginning of the game history.
+
+      g.date = Date.now();
+
+      book.history.unshift(g);
+
+      book.active = null;
+
+      refresh(result(g));
+
+    });
+
+  } else {
+
+    // Allow the family to return to setup before
+    // the first round has been officially saved.
+
+    button(actions, "Back to setup", () => {
+
+      if (
+
+        g.draft.some(Boolean) &&
+
+        !confirm(
+          "Discard these unsaved round entries?"
+        )
+
+      ) return;
+
+      book.active = null;
+
+      refresh("Back to setup.");
+
+    });
+
+  }
+
+  // Display the scorecard after the first round.
+
+  if (g.rounds.length) {
+
+    element("h3", panel, "Scorecard");
+
+    card(panel, g, true);
+
+  }
+
+}
+
+// ======================================================
+// REFRESH THE SCREEN AND GAME HISTORY
+// ======================================================
+
+// Show the most recent winner even after starting
+// another game. Older scorecards are built only
+// when opened to keep a long game history manageable.
+
+function refresh(message) {
+
+  save();
+
+  get("status").textContent = message;
+
+  const last = get("last");
+
+  last.replaceChildren();
+
+  element("small", last, "LAST GAME");
+
+  const recent = book.history[0];
+
+  element(
+
+    "h2",
+
+    last,
+
+    recent
+      ? result(recent)
+      : "Who will win tonight?"
+
+  );
+
+  if (recent) {
+
+    element("p", last, description(recent));
+
+  }
+
+  panel.replaceChildren();
+
+  // Show the active game or the new game screen.
+
+  if (book.active) {
+
+    play(book.active);
+
+  } else {
+
+    setup();
+
+  }
+
+  const records = get("records");
+
+  records.replaceChildren();
+
+  if (!recent) {
+
+    element(
+
+      "p",
+
+      records,
+
+      "Finished games will appear here."
+
+    );
+
+  }
+
+  // Create an expandable history section for
+  // every completed game.
+
+  book.history.forEach(g => {
+
+    const item = element("details", records);
+
+    element(
+
+      "summary",
+
+      item,
+
+      description(g) +
+      " · " +
+      result(g)
+
+    );
+
+    item.ontoggle = () => {
+
+      if (
+
+        item.open &&
+
+        !item.querySelector("table")
+
+      ) {
+
+        card(item, g, false);
+
+      }
+
+    };
+
+  });
+
+  // Move keyboard focus to the appropriate place
+  // after changing screens.
+
+  if (message) {
+
+    get(
+
+      book.active ? "points0" : "heading"
+
+    ).focus();
+
+  }
+
+}
+
+// ======================================================
+// INSTALLABLE APP SETTINGS
+// ======================================================
+
+// Hide installation instructions when the app is
+// running in standalone mode, including on iPhones.
+
+const standalone = matchMedia(
+  "(display-mode: standalone)"
+);
+
+function checkInstall() {
+
+  get("install").hidden =
+
+    standalone.matches ||
+
+    !!navigator.standalone ||
+
+    book.installed === true;
+
+}
+
+// Check whether the display mode changes.
+
+standalone.addEventListener(
+  "change",
+  checkInstall
+);
+
+// Some browsers announce when installation succeeds.
+// Remember that installation and hide the instructions.
+
+window.addEventListener("appinstalled", () => {
+
+  book.installed = true;
+
+  save();
+
+  checkInstall();
+
+});
+
+// ======================================================
+// START THE APPLICATION
+// ======================================================
+
+// Check installation status and display the saved
+// game information when the page first opens.
+
+checkInstall();
+
+refresh("");
+
+</script>
+
+</body>
+</html>
