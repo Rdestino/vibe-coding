@@ -1,0 +1,2126 @@
+<!DOCTYPE html>
+<!--
+  Weather Now
+  Version 1.0 - Initial build
+
+  External libraries: None.
+  Programming language: Vanilla JavaScript.
+
+  APIs:
+  1. Open-Meteo Geocoding API - Finds towns and cities.
+  2. Open-Meteo Forecast API - Retrieves weather information.
+
+  No API key is required.
+  All personal preferences are stored locally in the browser.
+-->
+
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1.0">
+
+  <meta name="referrer" content="no-referrer">
+
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none';
+        connect-src https://geocoding-api.open-meteo.com
+        https://api.open-meteo.com;
+        style-src 'unsafe-inline';
+        script-src 'unsafe-inline';
+        form-action 'none';
+        base-uri 'none'">
+
+  <title>Weather Now</title>
+
+  <style>
+
+    /* General page styling */
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: #eff6fb;
+      color: #122d49;
+      font-family: system-ui, Arial, sans-serif;
+      font-size: 16px;
+      line-height: 1.5;
+      overflow-wrap: anywhere;
+    }
+
+    main,
+    footer {
+      width: min(94%, 860px);
+      margin: auto;
+    }
+
+    header,
+    form,
+    .row,
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    header,
+    .row {
+      justify-content: space-between;
+      padding: 20px 0;
+    }
+
+    h1,
+    h2,
+    p {
+      margin: 0;
+    }
+
+    h1 {
+      font-size: clamp(1.15rem, 4vw, 1.8rem);
+      letter-spacing: -0.05em;
+    }
+
+    h2 {
+      font-size: 1.22rem;
+    }
+
+    /* Buttons and search field */
+
+    button,
+    input {
+      font: inherit;
+      border: 1px solid #b1c4d5;
+      border-radius: 13px;
+      min-height: 46px;
+      padding: 10px 16px;
+      background: white;
+      color: #143850;
+      max-width: 100%;
+    }
+
+    button {
+      cursor: pointer;
+      font-weight: 650;
+    }
+
+    button:hover {
+      border-color: #0860bb;
+      box-shadow: 0 3px 10px #11365420;
+    }
+
+    button:focus-visible,
+    input:focus-visible,
+    a:focus-visible {
+      outline: 3px solid #ae3900;
+      outline-offset: 3px;
+    }
+
+    /* Temperature unit selector */
+
+    .units {
+      display: flex;
+      background: white;
+      border-radius: 15px;
+      padding: 3px;
+    }
+
+    .units button {
+      border: 0;
+      padding: 8px 13px;
+    }
+
+    [aria-pressed="true"],
+    form button {
+      background: #124d9c;
+      color: white;
+    }
+
+    /* Main weather panel */
+
+    .hero {
+      position: relative;
+      isolation: isolate;
+      background: linear-gradient(
+        120deg,
+        #c7e9ff,
+        #91d0fd
+      );
+      border-radius: 26px;
+      overflow: hidden;
+      padding: clamp(18px, 4vw, 40px);
+    }
+
+    .hero svg {
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      width: 100%;
+      z-index: -1;
+    }
+
+    label {
+      font-weight: 700;
+      display: block;
+      margin-bottom: 8px;
+    }
+
+    input {
+      flex: 1;
+      min-width: 0;
+      border-color: #69879f;
+    }
+
+    #intro {
+      padding: 42px 0 90px;
+      width: 65%;
+    }
+
+    #intro h2,
+    #place {
+      font-size: clamp(1.6rem, 4vw, 2.35rem);
+      line-height: 1.15;
+      letter-spacing: -0.04em;
+      margin-bottom: 10px;
+    }
+
+    #status {
+      font-weight: 600;
+      padding-top: 10px;
+    }
+
+    /* Matching city choices */
+
+    #choices button {
+      display: block;
+      margin: 6px 0;
+      text-align: left;
+      width: 100%;
+    }
+
+    #choices,
+    #current {
+      background: #ffffffed;
+      padding: 18px;
+      margin-top: 15px;
+      border-radius: 18px;
+    }
+
+    /* Current weather information */
+
+    #temp {
+      font-size: 3.6rem;
+      letter-spacing: -0.07em;
+      line-height: 1.4;
+    }
+
+    #symbol {
+      font-size: 2.8rem;
+      margin-left: 14px;
+    }
+
+    #details {
+      margin-top: 8px;
+    }
+
+    .actions {
+      margin-top: 15px;
+      flex-wrap: wrap;
+    }
+
+    #save {
+      background: #ffdc75;
+      color: #17324d;
+      border-color: #c69718;
+    }
+
+    #refresh {
+      background: #124d9c;
+      color: white;
+      border-color: #124d9c;
+    }
+
+    /* Five-day forecast */
+
+    #forecast {
+      margin-top: 22px;
+    }
+
+    #days {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    article {
+      display: flex;
+      flex-direction: column;
+      text-align: center;
+      background: white;
+      border-radius: 16px;
+      padding: 16px 6px;
+      gap: 5px;
+      box-shadow: 0 3px 12px #1438500d;
+    }
+
+    article b {
+      font-size: 1.8rem;
+    }
+
+    article span {
+      margin-top: auto;
+      font-weight: 600;
+    }
+
+    small,
+    footer,
+    #stamp {
+      color: #425f77;
+      font-size: 0.9rem;
+    }
+
+    /* Favorite locations */
+
+    #favorites {
+      margin-bottom: 20px;
+    }
+
+    #favorites .actions {
+      background: white;
+      border-radius: 16px;
+      padding: 10px;
+      justify-content: space-between;
+    }
+
+    #favorites .actions button:first-child {
+      flex: 1;
+      text-align: left;
+    }
+
+    #favorites .actions button:last-child {
+      color: #9d2020;
+    }
+
+    #warning {
+      color: #922020;
+      font-weight: 600;
+      margin-bottom: 15px;
+    }
+
+    /* Privacy and weather credit */
+
+    footer {
+      padding: 20px 0;
+      border-top: 1px solid #cbdbe8;
+      text-align: center;
+    }
+
+    a {
+      color: #124d90;
+    }
+
+    /* Phone and small tablet layout */
+
+    @media (max-width: 670px) {
+
+      #days {
+        grid-template-columns: 1fr;
+      }
+
+      article {
+        display: grid;
+        text-align: left;
+        align-items: center;
+        grid-template-columns: 1fr 2.4rem 1.3fr;
+        padding: 12px;
+        font-size: 0.91rem;
+      }
+
+      article span {
+        grid-column: 1 / 3;
+      }
+
+      article small {
+        text-align: right;
+      }
+
+      #intro {
+        width: 80%;
+        padding: 25px 0 80px;
+      }
+
+      form button,
+      input {
+        padding: 10px;
+      }
+
+      #temp {
+        font-size: 3rem;
+      }
+
+      #symbol {
+        font-size: 2.3rem;
+      }
+
+      #save,
+      #refresh {
+        width: 100%;
+      }
+
+    }
+
+    /* Extra-small phone screens */
+
+    @media (max-width: 360px) {
+
+      .units button {
+        padding: 8px 10px;
+      }
+
+      #current {
+        padding: 14px;
+      }
+
+      #temp {
+        font-size: 2.6rem;
+      }
+
+      #symbol {
+        font-size: 2rem;
+      }
+
+    }
+
+    /* Respect accessibility settings */
+
+    @media (prefers-reduced-motion: reduce) {
+
+      * {
+        animation: none !important;
+        transition: none !important;
+      }
+
+    }
+
+  </style>
+
+</head>
+
+<body>
+
+  <main>
+
+    <!-- App title and temperature controls -->
+
+    <header>
+
+      <h1>
+        <span aria-hidden="true">🌤️</span>
+        Weather Now
+      </h1>
+
+      <div class="units"
+           role="group"
+           aria-label="Temperature units">
+
+        <button id="F"
+                type="button"
+                aria-label="Fahrenheit"
+                aria-pressed="true">
+          °F
+        </button>
+
+        <button id="C"
+                type="button"
+                aria-label="Celsius"
+                aria-pressed="false">
+          °C
+        </button>
+
+      </div>
+
+    </header>
+
+    <!-- Weather search area -->
+
+    <section class="hero" aria-label="Weather search">
+
+      <!-- Decorative landscape with sunshine and clouds -->
+
+      <svg viewBox="0 0 860 310"
+           aria-hidden="true"
+           focusable="false">
+
+        <circle cx="713"
+                cy="144"
+                r="113"
+                fill="#ffffff"
+                opacity=".18" />
+
+        <circle cx="713"
+                cy="144"
+                r="87"
+                fill="#ffffff"
+                opacity=".24" />
+
+        <circle cx="713"
+                cy="144"
+                r="66"
+                fill="#ffcf59" />
+
+        <path fill="white"
+              d="M490 182q0-25 34-25
+              a44 44 0 0 1 86-9
+              q40-8 44 34Z" />
+
+        <path fill="#6aa4cc"
+              d="M0 250Q130 205 320 260
+              T640 225T860 187V310H0" />
+
+        <path fill="#387ba0"
+              d="M0 280Q150 220 340 271
+              T690 251T860 220V310H0" />
+
+        <path fill="#175475"
+              d="M0 275Q220 325 490 275
+              T860 283V310H0" />
+
+      </svg>
+
+      <label for="town">Town or city</label>
+
+      <form id="search" role="search">
+
+        <input
+          type="search"
+          id="town"
+          placeholder="Try Canandaigua"
+          required
+          maxlength="120"
+          autocomplete="off"
+          spellcheck="false"
+        >
+
+        <button type="submit">
+          Search
+        </button>
+
+      </form>
+
+      <!-- Announces searching and error messages -->
+
+      <p id="status"
+         role="status"
+         aria-live="polite">
+      </p>
+
+      <!-- Displays matching locations -->
+
+      <div id="choices" hidden></div>
+
+      <!-- Welcome message before the first search -->
+
+      <div id="intro">
+
+        <h2>What's the weather?</h2>
+
+        <p>
+          Search for a place to see current conditions
+          and the next five days.
+        </p>
+
+      </div>
+
+      <!-- Current weather results -->
+
+      <div id="current" hidden>
+
+        <h2 id="place" tabindex="-1"></h2>
+
+        <p id="stamp"></p>
+
+        <strong id="temp"></strong>
+
+        <span id="symbol" aria-hidden="true"></span>
+
+        <h2 id="description"></h2>
+
+        <p id="details"></p>
+
+        <div class="actions">
+
+          <button id="save" type="button">
+            Add favorite
+          </button>
+
+          <button id="refresh" type="button">
+            Refresh weather
+          </button>
+
+        </div>
+
+      </div>
+
+    </section>
+
+    <!-- Five-day weather forecast -->
+
+    <section id="forecast"
+             aria-labelledby="heading"
+             hidden>
+
+      <h2 id="heading">Next five days</h2>
+
+      <p>
+        Daily highs, lows and chance of rain or snow
+      </p>
+
+      <div id="days"></div>
+
+    </section>
+
+    <!-- Saved favorite locations -->
+
+    <section aria-labelledby="favorites-heading">
+
+      <div class="row">
+
+        <h2 id="favorites-heading">
+          <span aria-hidden="true">⭐</span>
+          Favorites
+        </h2>
+
+      </div>
+
+      <div id="favorites"></div>
+
+      <p id="warning" role="alert"></p>
+
+    </section>
+
+  </main>
+
+  <!-- Privacy information and required attribution -->
+
+  <footer>
+
+    <p>
+      Only your search term or the selected place's
+      coordinates are sent to Open-Meteo.
+      Favorites stay in this browser.
+    </p>
+
+    <p>
+      <a href="https://open-meteo.com/"
+         target="_blank"
+         rel="noopener noreferrer">
+        Weather data by Open-Meteo.com
+      </a>
+    </p>
+
+  </footer>
+
+  <script>
+
+    // ==================================================
+    // WEATHER NOW
+    // v1.0 - Initial build
+    // ==================================================
+
+
+    // ==================================================
+    // TEACHER-EDITABLE CONTENT
+    //
+    // This section contains the weather descriptions,
+    // emojis and messages used throughout the app.
+    //
+    // You can change the words and emojis without
+    // changing the rest of the JavaScript.
+    //
+    // Keep the weather code numbers unchanged because
+    // they are defined by Open-Meteo.
+    // ==================================================
+
+    const conditions = [
+
+      [[0], "Clear sky", "☀️"],
+
+      [[1], "Mainly clear", "🌤️"],
+
+      [[2], "Partly cloudy", "⛅"],
+
+      [[3], "Overcast", "☁️"],
+
+      [[45], "Fog", "🌫️"],
+
+      [[48], "Freezing fog", "🌫️"],
+
+      [[51], "Light drizzle", "🌦️"],
+
+      [[53], "Drizzle", "🌧️"],
+
+      [[55], "Heavy drizzle", "🌧️"],
+
+      [[56], "Light freezing drizzle", "🧊"],
+
+      [[57], "Heavy freezing drizzle", "🧊"],
+
+      [[61], "Light rain", "🌦️"],
+
+      [[63], "Moderate rain", "🌧️"],
+
+      [[65], "Heavy rain", "🌧️"],
+
+      [[66], "Light freezing rain", "🧊"],
+
+      [[67], "Heavy freezing rain", "🧊"],
+
+      [[71], "Light snow", "🌨️"],
+
+      [[73], "Moderate snow", "🌨️"],
+
+      [[75], "Heavy snow", "❄️"],
+
+      [[77], "Snow grains", "❄️"],
+
+      [[80], "Light rain showers", "🌦️"],
+
+      [[81], "Rain showers", "🌧️"],
+
+      [[82], "Heavy rain showers", "🌧️"],
+
+      [[85], "Light snow showers", "🌨️"],
+
+      [[86], "Heavy snow showers", "❄️"],
+
+      [[95], "Thunderstorm", "⛈️"],
+
+      [[96], "Thunderstorm with light hail", "⛈️"],
+
+      [[99], "Thunderstorm with heavy hail", "⛈️"]
+
+    ];
+
+
+    // These messages can also be customized.
+
+    const messages = {
+
+      busy: "Searching...",
+
+      empty:
+        "No places found. Check the spelling or try a nearby town.",
+
+      error:
+        "We couldn't get weather information. Check your connection and try again.",
+
+      storage:
+        "This browser couldn't save your changes. You can still use Weather Now.",
+
+      favorites:
+        "Use Add favorite on a forecast to save it here.",
+
+      choose:
+        "Choose a place",
+
+      added:
+        "Added to favorites.",
+
+      removed:
+        "Removed from favorites.",
+
+      unavailable:
+        "Conditions unavailable",
+
+      saved:
+        "Saved forecast",
+
+      refresh:
+        "Refresh for current weather."
+
+    };
+
+
+    // ==================================================
+    // APP SETTINGS
+    // ==================================================
+
+    const settings = {
+
+      storageKey: "weather-now",
+
+      defaultUnit: "F",
+
+      forecastDays: 6,
+
+      geocodingURL:
+        "https://geocoding-api.open-meteo.com/v1/search",
+
+      forecastURL:
+        "https://api.open-meteo.com/v1/forecast"
+
+    };
+
+
+    // ==================================================
+    // FIND HTML ELEMENTS
+    //
+    // This shortcut allows the app to easily locate
+    // an element using its unique HTML identification.
+    // ==================================================
+
+    const el = id => document.getElementById(id);
+
+
+    // ==================================================
+    // SAFELY CREATE HTML ELEMENTS
+    //
+    // Information received from Open-Meteo is displayed
+    // using textContent.
+    //
+    // This prevents information received from the API
+    // from being treated as executable HTML or code.
+    // ==================================================
+
+    function add(parent, tag, text) {
+
+      const node = document.createElement(tag);
+
+      node.textContent = text;
+
+      if (tag === "button") {
+        node.type = "button";
+      }
+
+      parent.append(node);
+
+      return node;
+
+    }
+
+
+    // ==================================================
+    // REMEMBER THE APP'S CURRENT INFORMATION
+    //
+    // favorites holds the user's saved locations.
+    // unit remembers Fahrenheit or Celsius.
+    // shown holds the location currently on screen.
+    // savedView identifies previously saved weather.
+    // pending keeps track of an unfinished API request.
+    // ==================================================
+
+    let favorites = [];
+
+    let unit = settings.defaultUnit;
+
+    let shown = null;
+
+    let savedView = false;
+
+    let pending = null;
+
+
+    // ==================================================
+    // SAVE FAVORITES AND SETTINGS
+    //
+    // Everything is saved in localStorage as JSON.
+    // The storage name begins with "weather-".
+    //
+    // If the browser blocks localStorage, the app will
+    // continue working during the current session.
+    // ==================================================
+
+    function persist() {
+
+      try {
+
+        localStorage.setItem(
+
+          settings.storageKey,
+
+          JSON.stringify({
+            favorites: favorites,
+            unit: unit
+          })
+
+        );
+
+      } catch (error) {
+
+        el("warning").textContent = messages.storage;
+
+      }
+
+    }
+
+
+    // ==================================================
+    // CHECK LOCATION INFORMATION
+    //
+    // Make sure a location has a name and valid
+    // latitude and longitude before using it.
+    // ==================================================
+
+    function validPlace(place) {
+
+      return (
+
+        typeof place?.name === "string" &&
+
+        Number.isFinite(place.latitude) &&
+
+        Math.abs(place.latitude) <= 90 &&
+
+        Number.isFinite(place.longitude) &&
+
+        Math.abs(place.longitude) <= 180
+
+      );
+
+    }
+
+
+    // ==================================================
+    // CREATE A READABLE LOCATION NAME
+    //
+    // Combine the town, county, state or region,
+    // and country into one understandable label.
+    //
+    // Remove duplicate location names.
+    // ==================================================
+
+    function label(place) {
+
+      const parts = [
+
+        place.name,
+
+        place.admin2,
+
+        place.admin1,
+
+        place.country
+
+      ].filter(part =>
+
+        typeof part === "string" && part
+
+      );
+
+      return [...new Set(parts)].join(", ");
+
+    }
+
+
+    // ==================================================
+    // COMPARE TWO LOCATIONS
+    //
+    // This helps prevent the same location from being
+    // added to favorites more than once.
+    // ==================================================
+
+    function same(first, second) {
+
+      return (
+
+        first.latitude === second.latitude &&
+
+        first.longitude === second.longitude &&
+
+        first.name === second.name
+
+      );
+
+    }
+
+
+    // ==================================================
+    // CONVERT TEMPERATURES
+    //
+    // Open-Meteo provides temperatures in Celsius.
+    //
+    // When Fahrenheit is selected, the app uses the
+    // formula Celsius multiplied by 1.8, plus 32.
+    //
+    // Conversions happen inside the browser and do
+    // not require another internet request.
+    // ==================================================
+
+    function degrees(value) {
+
+      if (!Number.isFinite(value)) {
+
+        return "Unavailable";
+
+      }
+
+      const converted = unit === "F"
+
+        ? value * 1.8 + 32
+
+        : value;
+
+      return Math.round(converted) + "°" + unit;
+
+    }
+
+
+    // ==================================================
+    // CONVERT WEATHER CODES INTO PLAIN WORDS
+    //
+    // Find the matching weather code in the editable
+    // list at the beginning of this script.
+    //
+    // Return a description and a decorative emoji.
+    //
+    // At night, use a moon for clear conditions.
+    // ==================================================
+
+    function describe(code, day = 1) {
+
+      const match = conditions.find(row =>
+
+        row[0].includes(code)
+
+      );
+
+      if (!match) {
+
+        return [messages.unavailable, ""];
+
+      }
+
+      const words = match[1];
+
+      let icon = match[2];
+
+      if (day === 0 && code <= 2) {
+
+        icon = "🌙";
+
+      }
+
+      return [words, icon];
+
+    }
+
+
+    // ==================================================
+    // CHECK WEATHER INFORMATION
+    //
+    // Confirm that the weather service returned the
+    // information needed to display a forecast.
+    //
+    // Six dates are requested because the first date
+    // represents today. The following five dates are
+    // used for the five-day forecast.
+    // ==================================================
+
+    function validData(data) {
+
+      const requiredFields = [
+
+        "time",
+
+        "temperature_2m_max",
+
+        "temperature_2m_min",
+
+        "weather_code",
+
+        "precipitation_probability_max"
+
+      ];
+
+      return (
+
+        Number.isFinite(
+          data?.current?.temperature_2m
+        ) &&
+
+        typeof data.current.time === "string" &&
+
+        requiredFields.every(field =>
+
+          Array.isArray(data.daily?.[field]) &&
+
+          data.daily[field].length >= settings.forecastDays
+
+        ) &&
+
+        data.daily.time
+          .slice(0, settings.forecastDays)
+          .every(date =>
+
+            typeof date === "string" &&
+
+            Number.isFinite(Date.parse(date))
+
+          )
+
+      );
+
+    }
+
+
+    // ==================================================
+    // DISPLAY FAVORITE LOCATIONS
+    //
+    // Create buttons for each favorite location.
+    // Selecting a favorite requests its latest weather.
+    //
+    // Each location also has a Remove button.
+    // ==================================================
+
+    function renderFavorites() {
+
+      const list = el("favorites");
+
+      list.replaceChildren();
+
+      if (favorites.length === 0) {
+
+        add(list, "p", messages.favorites);
+
+        return;
+
+      }
+
+      favorites.forEach((place, index) => {
+
+        const row = add(list, "div", "");
+
+        row.className = "actions";
+
+
+        // Create a button to retrieve the weather
+        // for this favorite location.
+
+        const locationButton = add(
+
+          row,
+
+          "button",
+
+          label(place)
+
+        );
+
+        locationButton.onclick = () => {
+
+          weather(place);
+
+        };
+
+
+        // Create a separate accessible button
+        // to remove this favorite location.
+
+        const remove = add(
+
+          row,
+
+          "button",
+
+          "Remove"
+
+        );
+
+        remove.setAttribute(
+
+          "aria-label",
+
+          "Remove " + label(place) + " from favorites"
+
+        );
+
+
+        // Remove the selected location and save
+        // the updated favorite list.
+
+        remove.onclick = () => {
+
+          favorites.splice(index, 1);
+
+          persist();
+
+          render();
+
+          el("status").textContent =
+
+            label(place) + " removed from favorites.";
+
+
+          // Move keyboard focus to a sensible location
+          // after the Remove button disappears.
+
+          const nextIndex = Math.min(
+
+            index,
+
+            favorites.length - 1
+
+          );
+
+          const nextButton =
+
+            list.children[nextIndex]?.firstChild;
+
+          if (nextButton) {
+
+            nextButton.focus();
+
+          } else {
+
+            el("town").focus();
+
+          }
+
+        };
+
+      });
+
+    }
+
+
+    // ==================================================
+    // DISPLAY CURRENT WEATHER
+    //
+    // Show the selected location, temperature,
+    // description, feels-like temperature and wind.
+    // ==================================================
+
+    function renderCurrentWeather() {
+
+      const current = shown.data.current;
+
+      const [words, icon] = describe(
+
+        current.weather_code,
+
+        current.is_day
+
+      );
+
+
+      // Hide the welcome message and reveal
+      // the current weather information.
+
+      el("intro").hidden = true;
+
+      el("current").hidden = false;
+
+      el("forecast").hidden = false;
+
+
+      // Display the selected location.
+
+      el("place").textContent = label(shown);
+
+
+      // Display the local time provided by Open-Meteo.
+
+      const localTime = current.time.replace("T", " ");
+
+      if (savedView) {
+
+        el("stamp").textContent =
+
+          messages.saved +
+
+          " · " +
+
+          localTime +
+
+          " local time · " +
+
+          messages.refresh;
+
+      } else {
+
+        el("stamp").textContent =
+
+          "As of " + localTime + " local time";
+
+      }
+
+
+      // Display current temperature and weather emoji.
+      // The emoji is hidden from screen readers in HTML.
+
+      el("temp").textContent = degrees(
+
+        current.temperature_2m
+
+      );
+
+      el("symbol").textContent = icon;
+
+      el("description").textContent = words;
+
+
+      // Open-Meteo provides wind speed in kilometers
+      // per hour. Convert it to miles per hour when
+      // Fahrenheit is selected.
+
+      let wind = "Unavailable";
+
+      if (Number.isFinite(current.wind_speed_10m)) {
+
+        const windValue = unit === "F"
+
+          ? current.wind_speed_10m * 0.621371
+
+          : current.wind_speed_10m;
+
+        const windUnit = unit === "F"
+
+          ? " mph"
+
+          : " km/h";
+
+        wind = Math.round(windValue) + windUnit;
+
+      }
+
+
+      // Display the feels-like temperature and wind.
+
+      el("details").textContent =
+
+        "Feels like " +
+
+        degrees(current.apparent_temperature) +
+
+        " · Wind " +
+
+        wind;
+
+
+      // Change the favorite button depending on whether
+      // the displayed location is already saved.
+
+      const alreadySaved = favorites.some(place =>
+
+        same(place, shown)
+
+      );
+
+      el("save").textContent = alreadySaved
+
+        ? "Remove favorite"
+
+        : "Add favorite";
+
+    }
+
+
+    // ==================================================
+    // DISPLAY THE FIVE-DAY FORECAST
+    //
+    // Skip today's date and display the next five days.
+    // Each day includes a date, description, emoji,
+    // high temperature, low temperature and chance
+    // of rain or snow.
+    // ==================================================
+
+    function renderForecast() {
+
+      const daily = shown.data.daily;
+
+      el("heading").textContent = savedView
+
+        ? "Saved five-day forecast"
+
+        : "Next five days";
+
+
+      // Remove the previous forecast before creating
+      // the new forecast cards.
+
+      el("days").replaceChildren();
+
+
+      // Start at position 1 because position 0 is today.
+
+      for (let i = 1; i < settings.forecastDays; i++) {
+
+        const card = add(
+
+          el("days"),
+
+          "article",
+
+          ""
+
+        );
+
+
+        // Format the date using UTC so the displayed
+        // calendar date does not shift accidentally
+        // when viewing another time zone.
+
+        const date = new Date(
+
+          daily.time[i]
+
+        ).toLocaleDateString(
+
+          "en-US",
+
+          {
+
+            weekday: "short",
+
+            month: "short",
+
+            day: "numeric",
+
+            timeZone: "UTC"
+
+          }
+
+        );
+
+
+        // Look up the weather description and emoji.
+
+        const [summary, emoji] = describe(
+
+          daily.weather_code[i]
+
+        );
+
+
+        // Display the date.
+
+        add(card, "strong", date);
+
+
+        // Display the decorative emoji.
+        // Screen readers skip the emoji because the
+        // weather description is also written in words.
+
+        const weatherEmoji = add(
+
+          card,
+
+          "b",
+
+          emoji
+
+        );
+
+        weatherEmoji.setAttribute(
+
+          "aria-hidden",
+
+          "true"
+
+        );
+
+
+        // Display the weather description.
+
+        add(card, "div", summary);
+
+
+        // Display the daily high and low temperatures.
+
+        const high = degrees(
+
+          daily.temperature_2m_max[i]
+
+        );
+
+        const low = degrees(
+
+          daily.temperature_2m_min[i]
+
+        );
+
+        add(
+
+          card,
+
+          "span",
+
+          "High " + high + " · Low " + low
+
+        );
+
+
+        // Display the maximum precipitation probability.
+        // A missing value is shown as unavailable
+        // instead of incorrectly reporting zero percent.
+
+        const chance =
+
+          daily.precipitation_probability_max[i];
+
+        const chanceText = Number.isFinite(chance)
+
+          ? chance + "% rain or snow"
+
+          : "Chance unavailable";
+
+        add(card, "small", chanceText);
+
+      }
+
+    }
+
+
+    // ==================================================
+    // UPDATE THE ENTIRE SCREEN
+    //
+    // This function refreshes the visible information
+    // whenever a temperature unit, favorite location
+    // or weather result changes.
+    // ==================================================
+
+    function render() {
+
+      el("F").setAttribute(
+
+        "aria-pressed",
+
+        String(unit === "F")
+
+      );
+
+      el("C").setAttribute(
+
+        "aria-pressed",
+
+        String(unit === "C")
+
+      );
+
+      renderFavorites();
+
+      if (!shown) {
+
+        return;
+
+      }
+
+      renderCurrentWeather();
+
+      renderForecast();
+
+    }
+
+
+    // ==================================================
+    // REQUEST INFORMATION FROM OPEN-METEO
+    //
+    // This is the only function that communicates
+    // with the weather service.
+    //
+    // Requests happen after a user action.
+    // There are no automatic refresh timers.
+    //
+    // If a second search begins before the first
+    // finishes, the old request is canceled.
+    // ==================================================
+
+    async function request(endpoint, params, success) {
+
+      if (pending) {
+
+        pending.abort();
+
+      }
+
+      const controller = new AbortController();
+
+      pending = controller;
+
+
+      // Tell the user that the search has started.
+
+      el("status").textContent = messages.busy;
+
+      el("choices").hidden = true;
+
+      el("search").setAttribute("aria-busy", "true");
+
+
+      try {
+
+        // Safely convert the request information into
+        // properly formatted URL parameters.
+
+        const url =
+
+          endpoint +
+
+          "?" +
+
+          new URLSearchParams(params);
+
+
+        // Request data without sending cookies,
+        // saved credentials or referring page details.
+
+        const response = await fetch(url, {
+
+          signal: controller.signal,
+
+          credentials: "omit",
+
+          referrerPolicy: "no-referrer",
+
+          redirect: "error",
+
+          cache: "no-store"
+
+        });
+
+
+        // Check whether the weather service responded
+        // successfully before reading the information.
+
+        if (!response.ok) {
+
+          throw new Error("Weather service error");
+
+        }
+
+        const data = await response.json();
+
+
+        // Ignore older searches that have already
+        // been replaced by a newer search.
+
+        if (controller !== pending) {
+
+          return;
+
+        }
+
+        el("status").textContent = "";
+
+
+        // Send the returned information to the
+        // appropriate display function.
+
+        success(data);
+
+      } catch (error) {
+
+        // Display a friendly error message if the
+        // service cannot be reached.
+
+        if (controller === pending) {
+
+          el("status").textContent = messages.error;
+
+        }
+
+      } finally {
+
+        if (controller === pending) {
+
+          el("search").setAttribute(
+
+            "aria-busy",
+
+            "false"
+
+          );
+
+        }
+
+      }
+
+    }
+
+
+    // ==================================================
+    // SEARCH FOR A TOWN OR CITY
+    //
+    // The geocoding API receives the place name typed
+    // by the user and returns matching locations.
+    //
+    // If multiple places are found, the user must
+    // select one of the location buttons.
+    // ==================================================
+
+    el("search").addEventListener(
+
+      "submit",
+
+      function(event) {
+
+        // Prevent the browser from reloading the page.
+
+        event.preventDefault();
+
+        const name = el("town").value.trim();
+
+
+        // Ask for a location if the field is empty.
+
+        if (!name) {
+
+          el("status").textContent =
+
+            "Please enter a town or city.";
+
+          el("town").focus();
+
+          return;
+
+        }
+
+
+        // Send only the typed location name
+        // to the geocoding service.
+
+        request(
+
+          settings.geocodingURL,
+
+          { name: name },
+
+          function(data) {
+
+            if (data.error) {
+
+              throw new Error("Location search failed");
+
+            }
+
+
+            // Keep only locations with usable names
+            // and geographic coordinates.
+
+            const matches = (
+
+              data.results || []
+
+            ).filter(validPlace);
+
+
+            // Display a helpful message if no location
+            // matches the user's search.
+
+            if (matches.length === 0) {
+
+              el("status").textContent = messages.empty;
+
+              return;
+
+            }
+
+
+            // If there is only one matching place,
+            // request its weather immediately as part
+            // of the user's search.
+
+            if (matches.length === 1) {
+
+              weather(matches[0]);
+
+              return;
+
+            }
+
+
+            // If multiple locations are found,
+            // display each one as a selectable button.
+
+            const box = el("choices");
+
+            box.replaceChildren();
+
+            box.hidden = false;
+
+            add(box, "h2", messages.choose);
+
+
+            matches.forEach(place => {
+
+              const button = add(
+
+                box,
+
+                "button",
+
+                label(place)
+
+              );
+
+              button.onclick = () => {
+
+                weather(place);
+
+              };
+
+            });
+
+
+            // Move keyboard focus to the first result
+            // so keyboard users can easily select it.
+
+            box.querySelector("button").focus();
+
+          }
+
+        );
+
+      }
+
+    );
+
+
+    // ==================================================
+    // GET THE WEATHER FOR A SELECTED LOCATION
+    //
+    // Only the location's latitude and longitude
+    // are used as variable location information.
+    //
+    // The remaining parameters tell Open-Meteo which
+    // weather measurements the app needs.
+    // ==================================================
+
+    function weather(place) {
+
+      const {
+
+        name,
+
+        admin1,
+
+        admin2,
+
+        country,
+
+        latitude,
+
+        longitude
+
+      } = place;
+
+
+      // Set up the requested weather measurements.
+
+      const parameters = {
+
+        latitude: latitude,
+
+        longitude: longitude,
+
+        timezone: "auto",
+
+        forecast_days: settings.forecastDays,
+
+        current: [
+
+          "temperature_2m",
+
+          "apparent_temperature",
+
+          "wind_speed_10m",
+
+          "weather_code",
+
+          "is_day"
+
+        ].join(","),
+
+        daily: [
+
+          "temperature_2m_max",
+
+          "temperature_2m_min",
+
+          "weather_code",
+
+          "precipitation_probability_max"
+
+        ].join(",")
+
+      };
+
+
+      // Request the current weather and daily forecast.
+
+      request(
+
+        settings.forecastURL,
+
+        parameters,
+
+        function(data) {
+
+
+          // Make sure the information is complete
+          // before trying to display it.
+
+          if (!validData(data)) {
+
+            throw new Error("Incomplete weather data");
+
+          }
+
+
+          // Remember the selected location and
+          // its newly received weather information.
+
+          shown = {
+
+            name: name,
+
+            admin1: admin1,
+
+            admin2: admin2,
+
+            country: country,
+
+            latitude: latitude,
+
+            longitude: longitude,
+
+            data: data
+
+          };
+
+          savedView = false;
+
+
+          // Update the saved forecast if this location
+          // is already one of the user's favorites.
+
+          const index = favorites.findIndex(place =>
+
+            same(place, shown)
+
+          );
+
+          if (index >= 0) {
+
+            favorites[index] = shown;
+
+            persist();
+
+          }
+
+
+          // Update the screen and move keyboard focus
+          // to the selected location's heading.
+
+          render();
+
+          el("place").focus();
+
+        }
+
+      );
+
+    }
+
+
+    // ==================================================
+    // ADD OR REMOVE A FAVORITE
+    //
+    // A favorite includes its most recently retrieved
+    // forecast so the app can display saved information
+    // when it is opened without contacting the API.
+    // ==================================================
+
+    el("save").addEventListener(
+
+      "click",
+
+      function() {
+
+        if (!shown) {
+
+          return;
+
+        }
+
+        const index = favorites.findIndex(place =>
+
+          same(place, shown)
+
+        );
+
+
+        // Add a new favorite or remove an existing one.
+
+        if (index < 0) {
+
+          favorites.push(shown);
+
+          el("status").textContent = messages.added;
+
+        } else {
+
+          favorites.splice(index, 1);
+
+          el("status").textContent = messages.removed;
+
+        }
+
+
+        // Save the updated favorite list.
+
+        persist();
+
+        render();
+
+      }
+
+    );
+
+
+    // ==================================================
+    // MANUALLY REFRESH WEATHER
+    //
+    // New weather information is requested only
+    // when the Refresh weather button is pressed.
+    // ==================================================
+
+    el("refresh").addEventListener(
+
+      "click",
+
+      function() {
+
+        if (shown) {
+
+          weather(shown);
+
+        }
+
+      }
+
+    );
+
+
+    // ==================================================
+    // SWITCH BETWEEN FAHRENHEIT AND CELSIUS
+    //
+    // The app converts the existing weather information
+    // inside the browser and remembers the selection.
+    //
+    // Changing units does not request new weather data.
+    // ==================================================
+
+    for (const id of ["F", "C"]) {
+
+      el(id).addEventListener(
+
+        "click",
+
+        function() {
+
+          unit = id;
+
+          persist();
+
+          render();
+
+        }
+
+      );
+
+    }
+
+
+    // ==================================================
+    // LOAD SAVED INFORMATION WHEN THE APP OPENS
+    //
+    // Read saved favorites and temperature preferences
+    // from localStorage.
+    //
+    // Display the first favorite's saved forecast.
+    // The user can press Refresh weather to retrieve
+    // the newest information.
+    //
+    // The app does not automatically contact the
+    // weather service when the page opens.
+    // ==================================================
+
+    try {
+
+      const saved = JSON.parse(
+
+        localStorage.getItem(settings.storageKey)
+
+      );
+
+
+      // Restore the user's preferred temperature unit.
+
+      if (saved?.unit === "C") {
+
+        unit = "C";
+
+      } else {
+
+        unit = "F";
+
+      }
+
+
+      // Check saved locations before displaying them.
+
+      if (Array.isArray(saved?.favorites)) {
+
+        favorites = saved.favorites.filter(place =>
+
+          validPlace(place) &&
+
+          validData(place.data)
+
+        );
+
+      }
+
+
+      // Display the first saved favorite if one exists.
+
+      if (favorites.length > 0) {
+
+        shown = favorites[0];
+
+        savedView = true;
+
+      }
+
+    } catch (error) {
+
+      // If previously saved information is unavailable
+      // or damaged, the app can still search normally.
+
+      el("warning").textContent =
+
+        "Saved settings couldn't be loaded. You can still search.";
+
+    }
+
+
+    // ==================================================
+    // START THE APP
+    //
+    // Display the welcome screen or the user's first
+    // saved favorite and temperature preference.
+    // ==================================================
+
+    render();
+
+  </script>
+
+</body>
+
+</html>
