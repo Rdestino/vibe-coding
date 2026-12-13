@@ -1,0 +1,1179 @@
+<!doctype html>
+<!--
+Reading List
+Version 1.0 - Initial build
+External libraries: None
+API: Open Library Search API
+https://openlibrary.org/search.json
+-->
+
+<html lang="en">
+
+<head>
+
+<meta charset="utf-8">
+
+<meta name="viewport"
+content="width=device-width, initial-scale=1">
+
+<meta http-equiv="Content-Security-Policy"
+content="default-src 'none';
+style-src 'unsafe-inline';
+script-src 'unsafe-inline';
+connect-src https://openlibrary.org/search.json;
+form-action 'none'">
+
+<title>Reading List</title>
+
+<style>
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    background: #faf6ee;
+    color: #302442;
+    font: 1rem/1.55 system-ui;
+}
+
+main {
+    width: min(860px, 94%);
+    margin: 32px auto;
+}
+
+header {
+    background:
+        radial-gradient(
+            ellipse at 90% 15%,
+            #563c83,
+            transparent 60%
+        ),
+        #281c46;
+
+    color: white;
+    border-radius: 24px;
+    padding: clamp(20px, 5vw, 46px);
+    position: relative;
+    overflow: hidden;
+}
+
+svg {
+    position: absolute;
+    right: 3%;
+    top: 4%;
+    width: 32%;
+    max-height: 49%;
+}
+
+h1, h2, h3 {
+    font: normal 2rem/1.15 Georgia;
+    margin: 0;
+}
+
+h1 {
+    font-size: clamp(2rem, 7vw, 4.4rem);
+    letter-spacing: -0.045em;
+    margin: 10px 0 32px;
+}
+
+small {
+    color: #ffdb92;
+    letter-spacing: 0.19em;
+    font-size: 0.72rem;
+    font-weight: bold;
+}
+
+form, .bar, li, .actions {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+form {
+    position: relative;
+}
+
+label {
+    width: 100%;
+    font-weight: 600;
+}
+
+button, input, select {
+    font: inherit;
+    border: 1px solid #9889a7;
+    border-radius: 12px;
+    padding: 11px 15px;
+    min-height: 46px;
+    color: inherit;
+    background: white;
+    max-width: 100%;
+}
+
+button, select {
+    cursor: pointer;
+}
+
+button {
+    font-weight: 650;
+    color: #4d3271;
+}
+
+button:hover {
+    background: #efe6ff;
+}
+
+input {
+    flex: 1;
+    min-width: 0;
+    color: #261941;
+}
+
+form button {
+    background: #ffda8c;
+    border-color: transparent;
+    color: #281c46;
+    padding-inline: 24px;
+}
+
+:focus-visible {
+    outline: 3px solid #2275da;
+    outline-offset: 3px;
+    box-shadow: 0 0 0 3px white;
+}
+
+header p, footer {
+    font-size: 0.87rem;
+    margin: 14px 0 0;
+    color: #e6ddf6;
+}
+
+.bar, li {
+    justify-content: space-between;
+}
+
+.bar {
+    margin: 32px 0 16px;
+}
+
+ul {
+    padding: 0;
+    list-style: none;
+}
+
+li, #empty {
+    background: #fffdf8;
+    border: 1px solid #e2d9cb;
+    padding: 20px;
+    border-radius: 16px;
+    margin-bottom: 10px;
+}
+
+li div:first-child {
+    flex: 1 1 240px;
+    overflow-wrap: anywhere;
+    border-left: 5px solid #946ebd;
+    padding-left: 14px;
+}
+
+li:nth-child(even) div:first-child {
+    border-color: #228079;
+}
+
+h3 {
+    font-size: 1.35rem;
+    font-weight: bold;
+    margin-bottom: 5px;
+}
+
+#empty {
+    text-align: center;
+    padding: 40px 14px;
+    background: transparent;
+    border: 2px dashed #cfc0ae;
+}
+
+#empty strong {
+    display: block;
+    font: 1.5rem Georgia;
+    margin: 10px;
+}
+
+#count {
+    font-size: 1rem;
+    vertical-align: middle;
+    background: #eadff6;
+    padding: 5px 11px;
+    border-radius: 24px;
+}
+
+footer {
+    text-align: center;
+    color: #655772;
+    margin: 26px auto;
+}
+
+#notice, #warning {
+    font-weight: bold;
+}
+
+@media (max-width: 520px) {
+
+    main {
+        margin: 10px auto;
+    }
+
+    svg {
+        width: 25%;
+        top: 6%;
+    }
+
+    form button {
+        width: 100%;
+    }
+
+    li {
+        padding: 14px;
+    }
+
+    .actions {
+        gap: 6px;
+    }
+
+    .actions > * {
+        padding: 10px;
+    }
+
+    h2 {
+        font-size: 1.65rem;
+    }
+}
+
+</style>
+
+</head>
+
+<body>
+
+<main>
+
+<header>
+
+<!-- Decorative magical book, moon and stars -->
+
+<svg aria-hidden="true"
+     viewBox="0 0 260 160"
+     fill="#ffdb92">
+
+    <path d="M159 9a37 37 0 1 0 40 49
+    37 37 0 0 1-40-49"/>
+
+    <path id="star"
+    d="M65 16q2 18 14 19-12 1-14 19
+    -2-18-14-19 12-1 14-19"/>
+
+    <use href="#star" x="158" y="20"/>
+    <use href="#star" x="39" y="28"/>
+
+    <circle cx="35" cy="70" r="3"/>
+    <circle cx="204" cy="17" r="3"/>
+
+    <g stroke="#ffda92"
+       stroke-width="3"
+       stroke-linejoin="round">
+
+        <path fill="#a482d0"
+        d="M19 97q56-3 110 25 54-28 110-25
+        l12 48q-66-7-122 11-56-18-122-11z"/>
+
+        <path fill="#fff1d0"
+        d="M32 83q63 0 97 34 34-34 97-34
+        l11 49q-62-4-108 21-46-25-108-21z"/>
+
+        <path fill="none"
+        stroke="#bd8558"
+        d="M129 117v35M44 100q40 2 70 22
+        M41 114q40 2 70 18M214 100q-40 2-70 22
+        M217 114q-40 2-70 18"/>
+
+    </g>
+
+</svg>
+
+<small>✦ THE BOOK NOOK</small>
+
+<h1>Reading List</h1>
+
+<!-- The search form works with a button or the Enter key. -->
+
+<form id="search" role="search">
+
+    <label for="query">Find a book</label>
+
+    <input
+        id="query"
+        type="search"
+        maxlength="150"
+        placeholder="Enter a book title"
+        required
+        autocomplete="off">
+
+    <button id="submit" type="submit">
+        Search
+    </button>
+
+</form>
+
+<p>
+    Only your title search goes to Open Library.
+    Your list stays in this browser.
+</p>
+
+</header>
+
+<!-- Screen readers announce important messages. -->
+
+<p id="warning" role="alert"></p>
+
+<p id="notice" role="status"></p>
+
+<!-- Search results are hidden until a search is completed. -->
+
+<section id="results"
+         hidden
+         aria-label="Search results">
+
+    <div class="bar">
+
+        <h2>Search results</h2>
+
+        <button id="close">
+            Clear results
+        </button>
+
+    </div>
+
+    <ul id="matches"></ul>
+
+</section>
+
+<!-- The user's personal bookshelf. -->
+
+<section aria-label="Saved books">
+
+    <div class="bar">
+
+        <h2>
+            My shelf
+            <span id="count">0</span>
+        </h2>
+
+        <select
+            id="filter"
+            aria-label="Filter shelf by reading status">
+
+            <option value="">All books</option>
+
+        </select>
+
+    </div>
+
+    <ul id="shelf"></ul>
+
+    <div id="empty">
+
+        <strong>Your shelf is waiting</strong>
+
+        Search for a title above, then choose
+        “Add to shelf.”
+
+    </div>
+
+</section>
+
+<footer>
+
+    Book data from Open Library, a project of
+    the Internet Archive.
+
+</footer>
+
+</main>
+
+<script>
+
+// ==================================================
+// VERSION 1.0 - INITIAL BUILD
+// ==================================================
+
+// ==================================================
+// TEACHER-EDITABLE SETTINGS
+// Change messages and reading categories here.
+// Keep the three reading stages in their current order.
+// ==================================================
+
+const settings = {
+
+    stages: [
+        "Want to read",
+        "Reading",
+        "Finished"
+    ],
+
+    loading: "Magic is Coming",
+
+    nothing: "Try AGAIN with a better spell",
+
+    offline:
+        "We couldn’t reach Open Library. Check your connection and try again.",
+
+    storage: "reading-list-books"
+
+};
+
+
+// ==================================================
+// FIND HTML ELEMENTS
+// This shortcut finds an element using its unique ID.
+// ==================================================
+
+const get = id => document.getElementById(id);
+
+
+// ==================================================
+// SAFELY CREATE HTML ELEMENTS
+// All information returned by the API is displayed
+// as plain text. This prevents returned information
+// from being interpreted as HTML or JavaScript.
+// ==================================================
+
+function make(tag, words = "") {
+
+    const node = document.createElement(tag);
+
+    node.textContent = words;
+
+    return node;
+
+}
+
+
+// ==================================================
+// DISPLAY MESSAGES
+// This updates the message area and allows screen
+// readers to announce changes automatically.
+// ==================================================
+
+const announce = message => {
+
+    get("notice").textContent = message;
+
+};
+
+
+// ==================================================
+// CREATE ARRAYS
+// Books contains the user's saved reading list.
+// Found contains the current search results.
+// ==================================================
+
+let books = [];
+
+let found = [];
+
+const filter = get("filter");
+
+
+// ==================================================
+// CREATE THE READING STATUS FILTER
+// These options come from the editable settings.
+// ==================================================
+
+settings.stages.forEach((stage, i) => {
+
+    filter.add(new Option(stage, i));
+
+});
+
+
+// ==================================================
+// LOAD SAVED BOOKS
+// localStorage stores information as text.
+// JSON.parse turns that text back into JavaScript data.
+// Invalid saved information is rejected.
+// ==================================================
+
+try {
+
+    const saved = JSON.parse(
+
+        localStorage.getItem(settings.storage) || "[]"
+
+    );
+
+    books = saved.filter(book =>
+
+        book &&
+
+        ["id", "title", "by"].every(
+
+            key => typeof book[key] === "string"
+
+        ) &&
+
+        Number.isInteger(book.stage) &&
+
+        settings.stages[book.stage]
+
+    );
+
+} catch {
+
+    get("warning").textContent =
+        "Couldn’t load saved books. This shelf may be temporary.";
+
+}
+
+
+// ==================================================
+// SAVE THE READING LIST
+// JSON.stringify changes the reading list into text
+// so that localStorage can store it in the browser.
+// If storage is unavailable, the app keeps working.
+// ==================================================
+
+function save() {
+
+    try {
+
+        localStorage.setItem(
+
+            settings.storage,
+
+            JSON.stringify(books)
+
+        );
+
+        get("warning").textContent = "";
+
+    } catch {
+
+        get("warning").textContent =
+            "Changes are temporary. Your browser couldn’t save them.";
+
+    }
+
+}
+
+
+// ==================================================
+// CREATE A BOOK ROW
+// Each book receives its own title, author information,
+// and buttons for managing the reading list.
+// ==================================================
+
+function row(book, onShelf) {
+
+    const item = make("li");
+
+    const info = make("div");
+
+    const actions = make("div");
+
+    info.append(
+
+        make("h3", book.title),
+
+        make("span", book.by)
+
+    );
+
+    actions.className = "actions";
+
+    const button = make("button");
+
+
+    // ==============================================
+    // IF THE BOOK IS ALREADY ON THE BOOKSHELF
+    // Allow the user to change the reading status
+    // or remove the book from the reading list.
+    // ==============================================
+
+    if (onShelf) {
+
+        const select = make("select");
+
+        select.setAttribute(
+
+            "aria-label",
+
+            "Reading status for " + book.title
+
+        );
+
+        settings.stages.forEach((label, i) => {
+
+            select.add(new Option(label, i));
+
+        });
+
+        select.value = book.stage;
+
+
+        // Save the new reading status immediately.
+        // If a filter hides the changed book, return
+        // keyboard focus to the filter.
+
+        select.onchange = () => {
+
+            book.stage = Number(select.value);
+
+            save();
+
+            announce(
+
+                book.title + " · " +
+
+                settings.stages[book.stage]
+
+            );
+
+            if (filter.value !== "") {
+
+                renderShelf();
+
+                filter.focus();
+
+            }
+
+        };
+
+        actions.append(select);
+
+        button.textContent = "Remove";
+
+
+        // Remove the selected book and save the
+        // updated reading list in localStorage.
+
+        button.onclick = () => {
+
+            const index = Array.from(
+
+                get("shelf").children
+
+            ).indexOf(item);
+
+            books = books.filter(
+
+                savedBook => savedBook.id !== book.id
+
+            );
+
+            save();
+
+            renderShelf();
+
+            renderMatches();
+
+            const remaining = get("shelf")
+
+                .querySelectorAll("button");
+
+            (
+
+                remaining[index] ||
+
+                remaining[index - 1] ||
+
+                filter
+
+            ).focus();
+
+            announce("Removed " + book.title);
+
+        };
+
+
+    // ==============================================
+    // IF THE BOOK IS A SEARCH RESULT
+    // Allow the user to add it to their bookshelf.
+    // Prevent the same book from being saved twice.
+    // ==============================================
+
+    } else {
+
+        const added = books.some(
+
+            savedBook => savedBook.id === book.id
+
+        );
+
+        button.textContent = added
+
+            ? "✓ On shelf"
+
+            : "Add to shelf";
+
+        button.setAttribute(
+
+            "aria-disabled",
+
+            String(added)
+
+        );
+
+
+        // Add the book to the beginning of the list.
+        // Every newly added book starts with the
+        // reading status of Want to read.
+
+        button.onclick = () => {
+
+            if (
+
+                books.some(
+
+                    savedBook => savedBook.id === book.id
+
+                )
+
+            ) {
+
+                return;
+
+            }
+
+            books.unshift({
+
+                ...book,
+
+                stage: 0
+
+            });
+
+            filter.value = "";
+
+            save();
+
+            renderShelf();
+
+            button.textContent = "✓ On shelf";
+
+            button.setAttribute(
+
+                "aria-disabled",
+
+                "true"
+
+            );
+
+            button.setAttribute(
+
+                "aria-label",
+
+                "On shelf, " + book.title
+
+            );
+
+            announce(
+
+                "Added " + book.title + " to your shelf."
+
+            );
+
+        };
+
+    }
+
+
+    // Give each button an accessible name containing
+    // the title of the book it controls.
+
+    button.setAttribute(
+
+        "aria-label",
+
+        button.textContent + ", " + book.title
+
+    );
+
+    actions.append(button);
+
+    item.append(info, actions);
+
+    return item;
+
+}
+
+
+// ==================================================
+// DISPLAY THE SAVED BOOKS
+// Filtering changes which books are visible.
+// It never deletes books from the saved reading list.
+// ==================================================
+
+const hint = get("empty").cloneNode(true);
+
+function renderShelf() {
+
+    const visible = books.filter(book =>
+
+        filter.value === "" ||
+
+        book.stage === Number(filter.value)
+
+    );
+
+    get("count").textContent = visible.length;
+
+    get("shelf").replaceChildren(
+
+        ...visible.map(book => row(book, true))
+
+    );
+
+    const empty = hint.cloneNode(true);
+
+    empty.hidden = visible.length > 0;
+
+    if (books.length) {
+
+        empty.textContent =
+
+            "No books in this category yet.";
+
+    }
+
+    get("empty").replaceWith(empty);
+
+}
+
+
+// Update the displayed books whenever the user
+// changes the reading status filter.
+
+filter.onchange = renderShelf;
+
+
+// Display saved books when the application opens.
+
+renderShelf();
+
+
+// ==================================================
+// DISPLAY SEARCH RESULTS
+// Only show the results section when books are found.
+// ==================================================
+
+function renderMatches() {
+
+    get("results").hidden = !found.length;
+
+    get("matches").replaceChildren(
+
+        ...found.map(book => row(book, false))
+
+    );
+
+}
+
+
+// ==================================================
+// CLEAR SEARCH RESULTS
+// Clearing search results does not remove saved books.
+// Keyboard focus returns to the search box.
+// ==================================================
+
+get("close").onclick = () => {
+
+    found = [];
+
+    renderMatches();
+
+    announce("");
+
+    get("query").focus();
+
+};
+
+
+// ==================================================
+// SEARCH THE OPEN LIBRARY API
+// This is the application's only network request.
+// A request is made only when the user submits a
+// search using the Search button or Enter key.
+// ==================================================
+
+get("search").onsubmit = async event => {
+
+    // Prevent the browser from reloading the page.
+
+    event.preventDefault();
+
+
+    // Prevent multiple searches from running together.
+
+    if (get("submit").disabled) {
+
+        return;
+
+    }
+
+
+    // Read the book title and remove unnecessary
+    // spaces from the beginning and end.
+
+    const title = get("query").value.trim();
+
+
+    // Clear previous results before searching.
+
+    found = [];
+
+    renderMatches();
+
+
+    // Do not send an empty search to the API.
+
+    if (!title) {
+
+        announce("Enter a book title first.");
+
+        get("query").focus();
+
+        return;
+
+    }
+
+
+    // Display the customized loading message.
+
+    announce(settings.loading);
+
+    get("submit").disabled = true;
+
+
+    // Stop a request that takes longer than 15 seconds.
+    // This timer only cancels a stalled request.
+    // It never starts a new search.
+
+    const controller = new AbortController();
+
+    const timeout = setTimeout(
+
+        () => controller.abort(),
+
+        15000
+
+    );
+
+
+    try {
+
+        // ==========================================
+        // PREPARE THE API REQUEST
+        // Request only the information needed for
+        // displaying and saving books.
+        // Limit the results to twelve books.
+        // ==========================================
+
+        const params = new URLSearchParams({
+
+            title: title,
+
+            fields:
+                "key,title,author_name,first_publish_year",
+
+            limit: "12"
+
+        });
+
+
+        // ==========================================
+        // SEND THE SEARCH TO OPEN LIBRARY
+        // Do not send cookies, saved books, or the
+        // address of the page making the request.
+        // ==========================================
+
+        const response = await fetch(
+
+            "https://openlibrary.org/search.json?" +
+            params,
+
+            {
+
+                credentials: "omit",
+
+                referrerPolicy: "no-referrer",
+
+                redirect: "error",
+
+                signal: controller.signal
+
+            }
+
+        );
+
+
+        // If the website returns an error, move to
+        // the friendly error message below.
+
+        if (!response.ok) {
+
+            throw new Error("Service unavailable");
+
+        }
+
+
+        // ==========================================
+        // READ THE JSON RESPONSE
+        // Convert the response into JavaScript data
+        // that the application can understand.
+        // ==========================================
+
+        const data = await response.json();
+
+
+        // Make sure the API returned a list of books.
+
+        if (!Array.isArray(data.docs)) {
+
+            throw new Error("Invalid response");
+
+        }
+
+
+        // ==========================================
+        // PROCESS EACH BOOK
+        // Ignore incomplete records and duplicates.
+        // Keep only the information needed by the app.
+        // ==========================================
+
+        for (const doc of data.docs.slice(0, 12)) {
+
+            if (
+
+                typeof doc?.key !== "string" ||
+
+                typeof doc.title !== "string" ||
+
+                !doc.title.trim() ||
+
+                found.some(book => book.id === doc.key)
+
+            ) {
+
+                continue;
+
+            }
+
+
+            // Collect valid author names.
+
+            const names = Array.isArray(doc.author_name)
+
+                ? doc.author_name
+
+                    .filter(name => typeof name === "string")
+
+                    .join(", ")
+
+                : "";
+
+
+            // Include the publication year when
+            // a valid year is available.
+
+            const year = Number.isInteger(
+
+                doc.first_publish_year
+
+            )
+
+                ? " · " + doc.first_publish_year
+
+                : "";
+
+
+            // Store the book in the temporary
+            // search results array.
+
+            found.push({
+
+                id: doc.key,
+
+                title: doc.title,
+
+                by: (names || "Unknown author") + year
+
+            });
+
+        }
+
+
+        // Display the returned books.
+
+        renderMatches();
+
+
+        // Show how many books were found.
+        // Display the customized magical message
+        // when the search returns no books.
+
+        if (found.length > 0) {
+
+            announce(
+
+                found.length +
+
+                (found.length === 1
+
+                    ? " match"
+
+                    : " matches") +
+
+                " for “" + title + "”"
+
+            );
+
+        } else {
+
+            announce(settings.nothing);
+
+        }
+
+
+    } catch {
+
+        // ==========================================
+        // HANDLE CONNECTION FAILURES
+        // Show a friendly message when the internet
+        // is unavailable, the API is down, or the
+        // response cannot be processed.
+        // Saved reading lists remain accessible.
+        // ==========================================
+
+        announce(settings.offline);
+
+
+    } finally {
+
+        // Stop the timeout and enable the Search
+        // button so the user can search again.
+
+        clearTimeout(timeout);
+
+        get("submit").disabled = false;
+
+    }
+
+};
+
+</script>
+
+</body>
+
+</html>
