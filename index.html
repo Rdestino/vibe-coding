@@ -1,1 +1,206 @@
+<!doctype html>
+<!-- v1.0 - Initial Destino Portfolio. Libraries: none. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Destino Portfolio</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#fffcf4;color:#252042;font:1.06rem/1.55 "Trebuchet MS",Arial,sans-serif;overflow-wrap:anywhere}
+header,main,footer{width:min(1180px,90%);margin:auto}
+header,nav,.row,footer{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+header{padding:22px 0;border-bottom:2px solid #252042}
+a{color:inherit;font-weight:bold;text-underline-offset:5px}
+nav{gap:24px;font-size:.96rem}
+nav a,.brand{text-decoration:none}
+nav a:hover{text-decoration:underline}
+.brand{display:flex;align-items:center;gap:10px;font-size:1.25rem;letter-spacing:-.6px}
+.flower{background:#ff99ba;border:2px solid;border-radius:45% 55% 50% 40%;display:inline-grid;place-items:center;width:39px;height:39px;transform:rotate(-10deg);font-size:26px}
+.skip{position:absolute;top:-150px;background:white;padding:12px;z-index:2}
+.skip:focus{top:10px}
+:focus-visible{outline:4px solid #1247c3;outline-offset:5px}
+.hero{display:grid;grid-template-columns:1.45fr 1fr;align-items:center;gap:3%;padding:55px 0}
+svg{width:100%;display:block}
+h1,h2,h3{font-family:"Arial Rounded MT Bold","Trebuchet MS",Arial,sans-serif;line-height:1.06;letter-spacing:-.045em;font-weight:1000;margin:0}
+h1{font-size:clamp(3rem,5.7vw,5.1rem)}
+h1 span{color:#6541bf}
+.hero p{max-width:62ch;margin:24px 0 0;font-size:clamp(1.05rem,1.45vw,1.23rem)}
+h2{font-size:clamp(2rem,3.3vw,3rem);margin-bottom:28px}
+h2:before{content:"✦" / "";color:#ae3067;margin-right:12px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;align-items:start}
+article{background:var(--paint);border:2px solid;border-radius:24px;padding:16px;box-shadow:4px 5px #252042}
+article:nth-child(1){--paint:#ffe39b}
+article:nth-child(2){--paint:#e1d5ff}
+article:nth-child(3){--paint:#acf0da}
+img{width:100%;height:auto;border:2px solid;border-radius:13px;display:block}
+h3{font-size:1.65rem;margin:20px 0 10px}
+article p{margin:0 0 16px}
+.tags{display:flex;gap:5px;flex-wrap:wrap;font-size:.79rem;font-weight:bold;align-items:center}
+.tags span{background:#ffffffb8;padding:3px 8px;border-radius:12px}
+.open{display:block;text-align:center;background:#252042;color:white;border-radius:40px;padding:12px;text-decoration:none;margin:20px 0 5px}
+.open:hover{background:#5131a3}
+summary{cursor:pointer;font-weight:bold;padding:13px 2px;min-height:48px}
+summary:hover{text-decoration:underline;text-underline-offset:4px}
+h4{margin:12px 0 4px}
+#learned{margin:78px 0 40px;display:grid;grid-template-columns:1fr 2fr;gap:30px}
+#learned details{background:white;border:2px solid;border-radius:16px;padding:0 18px;margin-bottom:12px;box-shadow:-6px 0 var(--accent)}
+#learned summary{font-size:1.16rem}
+#learned p{max-width:66ch}
+footer{border-top:2px solid;padding:24px 0 44px}
+footer p{margin:0}
+@media(min-width:961px){.intro{min-height:10.7rem}.tags{min-height:4rem;align-content:start}}
+@media(max-width:960px){.grid{grid-template-columns:1fr;max-width:660px;margin:auto}.hero{grid-template-columns:1fr .65fr}#learned{display:block}}
+@media(max-width:700px){.hero{display:flex;flex-direction:column;padding:36px 0}.hero svg{width:min(75%,320px);margin-top:24px}nav{gap:18px}header{justify-content:center}#learned{margin-top:52px}}
+</style>
+</head>
+<body id="top">
+<a class="skip" href="#main">Skip to content</a>
+<header><a class="brand" href="#top"><span class="flower" aria-hidden="true">✿</span>Destino Portfolio</a>
+<nav aria-label="Portfolio"><a href="#apps">Featured Apps</a><a href="#learned">What I Learned</a></nav></header>
+<main id="main">
+<section class="hero" aria-labelledby="welcome">
+<div><h1 id="welcome"></h1><p id="intro"></p></div>
+<svg viewBox="-12 -8 494 346" aria-hidden="true" fill="none" stroke="#252042" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+<defs>
+<path id="arc" d="M54 237a181 181 0 0 1 362 0"/>
+<g id="cloud">
+<path fill="#252042" transform="translate(4 6)" d="M32 80a27 27 0 0 1 1-54 34 34 0 0 1 65 0 28 28 0 1 1 7 54Z"/>
+<path fill="white" d="M32 80a27 27 0 0 1 1-54 34 34 0 0 1 65 0 28 28 0 1 1 7 54Z"/>
+<path d="M46 42v6m39-6v6M57 54q9 12 18 0"/>
+<path stroke="#ff98ab" stroke-width="8" d="M33 56h5m55 0h5"/>
+</g>
+<path id="star" d="M0-26Q3-3 21 0 3 3 0 26-3 3-21 0-3-3 0-26Z" fill="#ffda53"/>
+</defs>
+<g transform="rotate(-7 235 165)">
+<use href="#arc" stroke-width="112"/><use href="#arc" stroke="#ff799a" stroke-width="104"/>
+<use href="#arc" stroke="#ffac64" stroke-width="80"/><use href="#arc" stroke="#ffe26c" stroke-width="54"/>
+<path d="M99 237a136 136 0 0 1 272 0" stroke="#61dcc2" stroke-width="18"/>
+<path d="M117 237a118 118 0 0 1 236 0" stroke="#89baff" stroke-width="18"/>
+<path d="M135 237a100 100 0 0 1 200 0" stroke="#b299ff" stroke-width="18"/>
+<path d="M144 237a91 91 0 0 1 182 0"/>
+<use href="#cloud" x="10" y="205"/><use href="#cloud" x="320" y="205"/>
+</g>
+<use href="#star" x="42" y="64"/><use href="#star" x="426" y="42"/>
+<use href="#star" x="221" y="231"/><circle cx="264" cy="202" r="7" fill="#ff8cad"/>
+<path d="M273 269v22m-11-11h22M94 19v20M84 29h20"/>
+</svg>
+</section>
+<section id="apps" aria-labelledby="featured"><h2 id="featured">Featured Apps</h2><div class="grid"></div></section>
+<section id="learned" aria-labelledby="reflection"><h2 id="reflection">What I Learned</h2><div id="answers"></div></section>
+</main>
+<footer><p><strong>How I Used AI</strong> <span id="ai"></span></p><a href="#top">Back to top ↑</a></footer>
+<script>
+// v1.0 - EDITABLE CONTENT. Change the words between backticks.
+// Each story follows the four headings below in order. Keep the commas.
+// Folder paths start beside index.html. Image names must match exactly.
+const portfolio = {
+ welcome: [`Welcome to`,`Destino Portfolio.`],
+ intro: `I'm a mom, which means I can find a missing shoe in the dark, but until recently I thought a "prompt" was something my kids needed to be on time. AI promised to make life easier, then handed me a blank box and said "ask me anything," and my non-techy brain froze like a toddler in a candy aisle. So I built these apps for every mom (and every human) who just wants technology to work without a manual, a headache, or a kid to translate.`,
+ ai: `Took the example prompts and learned what each one meant`,
+ headings: ['The Problem','How I Asked for It','What Broke','What I Changed'],
+ apps: [
+ {name:'Learning-How-to-Fail-at-AI',link:'Learning-How-to-Fail-at-AI/',image:'images/learning-ai.webp',
+ alt:`Highlighted colorful image showing a homescreen of this website.`,
+ description:`a collection of resources that make IT (AI) make sense!`,
+ tags:['HTML','CSS','JavaScript','ChatGPT'],
+ story:[
+ `Everyone online made it look effortless, and my non-techy brain needed proof that messing up is part of learning. So I turned my flops into a project, so the next mom (or human) staring at a blank chat box knows she's not alone.`,
+ `I wanted simple explanations, real-life examples, helpful tips, and a little humor. Most importantly, I wanted people to understand that failing is part of learning and that you don’t have to be a technology genius to figure this stuff out! I asked it to create a fun website`,
+ `I originally used a light pink font on a white background because I thought it looked cute. However, it was difficult to read, especially on a phone.`,
+ `I changed it to a darker color`]},
+ {name:'Meme Maker',link:'meme-maker/',image:'images/meme-maker.webp',
+ alt:`This screenshot is black background, white writing instructing how to create an app. There is a box with purple colors and a cat that says "When someone says who wants snacks"`,
+ description:`Meme Maker - we have all seen them, shared them, now personalize them!`,
+ tags:['HTML','CSS','JavaScript','ChatGPT'],
+ story:[
+ `This one was an assignment! So I went with it. Having a 6 year old - it was fun to include her in on some of my homework! I just wanted just wanted to put words on a picture and hit send. So I made one that does exactly that, no manual or teenager required.`,
+ `I asked AI to build a simple Meme Maker where I could upload or drag and drop a picture, add text to the top and bottom, and see the changes as I typed. I wanted the classic white lettering with a black outline, adjustable font sizes, and text that automatically fit the picture. I also wanted a download button so I could save and share my creations while keeping my personal photos private. Basically, make it easy enough for my six-year-old and me to have fun with it together!`,
+ `I had trouble adding the adjustable font size option. When I first tried it, the words became too big and ran off the edges of the picture.`,
+ `I had to be more specific with AI and ask it to automatically resize the text to fit within the image.`]},
+ {name:'Decision-Maker',link:'decision-maker/',image:'images/decision-maker.webp',
+ alt:`This screenshot has a blue, green and purple background with a white box in the middle that says Random Decision Maker. There is a place to add your choices and a colorful button that says “DECIDE!”`,
+ description:`Decision-Maker - like we need to make one more decision at the end of the day? Let this ease real life.`,
+ tags:['HTML','CSS','JavaScript','ChatGPT','Claude'],
+ story:[
+ `As a mom, I feel like I make a million decisions a day. By the time dinner rolls around, the last thing I want to hear is, “What’s for dinner?” Especially when everyone responds with, “I don’t care!” So, I decided to let technology make a few decisions for me. Enter the options, hit a button, and let the app decide. One less decision for my already exhausted mom brain!`,
+ `This was an assignment for class that gave us language for the prompts to create a simple, fun decision-making app where I could enter multiple options, click a “DECIDE!” button, and have the app randomly select a winner. I wanted the winning choice to pop up on the screen, with an option to pick again. Because let's be honest, sometimes you don't know what you actually want until the app picks something you don't!.`,
+ `My choices at first did not show up.`,
+ `I went back to AI and explained that I could type in my choices, but they weren't showing up on the screen. I asked it to fix the code so that each option would appear in a visible list as I added it. I learned that sometimes I need to be more specific about what I expect to happen, even when it seems obvious to me! I then copied and pasted that text and that was fine.`]}
+ ],
+ // Each reflection starts with its heading. Add another paragraph after a comma.
+ reflections:[
+ [`Where I Started`,`Going into this class, I had attended a few conferences and had a basic understanding of ChatGPT, Claude, Perplexity, and Gemini. However, I had never written HTML, built a website, or created an app. My first thought was, “How in the world am I going to build an app when I don't even know how to code?”`],
+ [`When Something Broke`,`Honestly, there were quite a few moments throughout this course when I felt frustrated and questioned what I had gotten myself into.`,
+ `One of my biggest frustrations was the amount of time each lesson took me to complete. What was expected to take a certain amount of time often took me significantly longer. I found myself rereading instructions, going back through previous lessons, asking AI additional questions, and trying to understand terminology that was completely foreign to me. As a mom, a working professional, and a student, finding that additional time was challenging. There were definitely moments when I wondered if I was missing something that everyone else seemed to understand.`,
+ `One specific example was when I was building my Decision-Maker app. I followed the instructions, entered the prompts, copied and pasted the code, and was excited to see my creation come to life. However, when I entered my choices, nothing showed up! Something that seemed so simple became incredibly frustrating because I didn't know where to begin looking for the problem in hundreds of lines of code.`,
+ `I eventually went back to AI and explained exactly what was happening, what I expected to happen, and what needed to be corrected. I asked it to revise the code so that each choice would appear in a visible list as I entered it. I then copied and pasted the revised code, tested it again, and it finally worked!`,
+ `Throughout this course, I had to remind myself that I was learning an entirely new language and skill set. Just because a lesson took me longer than the estimated completion time didn't mean I was incapable of doing it. I also learned that AI can be incredibly helpful, but it certainly doesn't eliminate the need for patience, problem-solving, critical thinking, and a little bit of stubbornness.`,
+ `I think that is exactly why Learning-How-to-Fail-at-AI became such a meaningful project for me. Everyone seems to make AI look so effortless, and that certainly wasn't always my experience. I wanted to create something that acknowledged the frustration, the mistakes, the repeated attempts, and the small victories that come with learning something completely outside of your comfort zone.`,
+ `And let's be honest, there is something pretty rewarding about going from “What in the world is HTML?” to “Holy cow, I actually built an app!”`],
+ [`How I Ask AI for Things Now`,`While I still have a lot to learn, I have gone from copying and pasting prompts and hoping for the best to having an actual conversation with AI throughout the development process. And for someone who started this course wondering how in the world she was going to build a website, I would say that is pretty significant progress!`,
+ `The specifics of having AI interview me to get something done in a more specific way. I love that option as I do not know what information is the best to give past create XYZ, in this should be the deliverable, etc`],
+ [`What I Check Now`,`At the beginning of this course, if AI created something that looked good and the buttons worked, I considered it a success! I had absolutely no idea how many other things I should be checking before considering an app or website finished.`,
+ `One of the biggest things I have learned to check is accessibility. I never realized how much something as simple as a font, font size, or color combination could impact someone's ability to use a website.`],
+ [`What I Would Tell a New Student`,`This can be tough. Really tough, but it is worth getting into the weeds on some of this as AI will continue to with new models, new options, etc. Just during this course - GPT has had new models come out and improved as well as the research about AI is a lot more accessible too.`],
+ [`How My View of AI Has Changed`,`I still need A LOT of support. I am happy to be really working through this new language and skillset, but I am far from where I need/want to be.`,`Games, the pick your own adventure books, easy apps for whatever we need - instead of selling an APP - it is the world of an APP for one --- that was new to me and I loved thinking about things in that way.`],
+ [`What I Want to Build Next`,`Need to automate my business. Needs time and effort for me to do, but NEEDED!`,`Researching grant opportunities for my clients and updating my grant dashboard with deadlines, eligibility, funding amounts, etc. This takes up A LOT of my time!`]
+ ]
+};
+// End of editable content. The helper below puts words on the page as
+// ordinary text, so punctuation and symbols are never treated as HTML.
+function add(parent,tag,words=''){
+ const item=document.createElement(tag);
+ item.textContent=words;
+ parent.append(item);
+ return item;
+}
+// Put the name on its own line so it can have a separate color.
+const title=document.querySelector('#welcome');
+title.append(portfolio.welcome[0]+' ');
+add(title,'br');
+add(title,'span',portfolio.welcome[1]);
+document.querySelector('#intro').textContent=portfolio.intro;
+document.querySelector('#ai').textContent=portfolio.ai;
 
+// Make one card per app, in the same order as the editable list.
+// Only the screenshots are loaded. App links wait for the visitor to open them.
+for(const app of portfolio.apps){
+ const card=add(document.querySelector('.grid'),'article');
+ const image=add(card,'img');
+ image.alt=app.alt;
+ image.src=app.image;
+ const intro=add(card,'div');
+ intro.className='intro';
+ add(intro,'h3',app.name);
+ add(intro,'p',app.description);
+ const tags=add(card,'div','Built with ');
+ tags.className='tags';
+ for(const tag of app.tags) add(tags,'span',tag);
+
+ // Include the app name for people navigating by links or controls alone.
+ const link=add(card,'a','Open App ↗');
+ link.className='open';
+ link.href=app.link;
+ link.setAttribute('aria-label','Open App — '+app.name);
+ const story=add(card,'details');
+ const toggle=add(story,'summary','My Story');
+ toggle.setAttribute('aria-label','My Story — '+app.name);
+ app.story.forEach((words,index)=>{
+  add(story,'h4',portfolio.headings[index]);
+  add(story,'p',words);
+ });
+}
+
+// Native disclosure controls handle Enter, Space and taps. Each section
+// keeps its own open state so readers can compare multiple answers.
+const colors=['#ff799a','#ffa661','#ffda53','#61dcc2','#89baff','#b299ff','#ff99ba'];
+portfolio.reflections.forEach(([heading,...paragraphs],index)=>{
+ const section=add(document.querySelector('#answers'),'details');
+ section.style.setProperty('--accent',colors[index%colors.length]);
+ add(section,'summary',heading);
+ for(const paragraph of paragraphs) add(section,'p',paragraph);
+});
+</script>
+</body>
+</html>
